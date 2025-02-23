@@ -120,9 +120,8 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                 adj_matrix[out_idx][op_idx] = adj_matrix[op_idx][out_idx] = 1
 
         # upper triangular matrix (again, post intermediary connections)
-        # TODO: is this necessary? I cannot remember why I added this,
-        # but connecting intermediate nodes to the input/output stems should
-        # not create cycles.
+        # this is necessary as cycles could be formed within the intermediate
+        # connections above (force-connecting nodes to the input stem)
         adj_matrix = np.triu(adj_matrix, 1)
 
         if dag_is_rooted_tree(adj_matrix):
