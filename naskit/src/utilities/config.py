@@ -4,7 +4,7 @@
 class Config:
 
     # BASE_PATH = ''
-    BASE_PATH = './results/'
+    BASE_PATH = './naskit/results/'
 
     EXPERIMENT_NAME = 'ext'
 

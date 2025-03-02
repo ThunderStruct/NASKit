@@ -22,3 +22,31 @@ def transforms_equal(compose_a, compose_b):
     return True
 
 
+def is_valid_shape(shape):
+    """
+    Checks if a tuple is a valid pytorch shape.
+
+    Validates that the shape is a tuple or list of non-negative integers.
+    
+    Args:
+        shape: A tuple or list representing tensor dimensions
+        
+    Returns:
+        bool: whether the shape is valid
+    """
+    # Check if shape is a tuple or list
+    if not isinstance(shape, (tuple, list)):
+        return False
+    
+    # Check if shape is at least 2-dimensional
+    if len(shape) < 2:
+        return False
+    
+    # Check if all elements are non-negative integers
+    for dim in shape:
+        if not isinstance(dim, int) or dim < 0:
+            return False
+    
+    return True
+
+

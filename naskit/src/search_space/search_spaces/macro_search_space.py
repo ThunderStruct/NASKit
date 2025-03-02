@@ -46,7 +46,27 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
 
     def __generate_topology(self, num_vertices, base_topology=None):
         """
+        This function implements an algorithm that ensures sampling DNN
+        topologies in deterministic time. The following constraints were
+        inferred through trial-and-error, and may need further graph-theoretic 
+        or experimental (unit-testing) validation to ensure that edge-cases 
+        are covered.
 
+        The sampling algorithm comprises of the following steps:
+
+            1. Generate a random n*n binary adjacency matrix.
+            2. Ensure the graph's adjacency matrix is an upper-triangular \
+            matrix (acyclic; i.e. represents a DAG).
+            3. Compute the predecessor/successor lists.
+            4. Intermediary connection checks: for any node i
+                a) if |pred[i]| > 0 and |succ[i]| == 0 (i.e. has inputs, but \
+                no outputs), force connect node i to the output node.
+                b) if |pred[i]| == 0 and |succ[i]| > 0 (i.e. has no inputs, \
+                but has outputs), force connect node i to the input node.
+            3. Adjacency matrix has no isolates (0-column/rows; degree 0 nodes).
+            4. The sampled DAG is a rooted-tree \
+            (see :func:`~dag_is_rooted_tree()`).
+            
         Args:
             num_vertices (:obj:`int`): the number of vertices in the generated \
             topology
@@ -64,6 +84,7 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                 # sequential path from node 0 to node num_vertices-1
                 adj_matrix[i, i + 1] = 1
 
+            # Continual Learning support (creating a mask from base topology)
             if base_topology is not None:
                 # mask topology excluding the output layer
                 # (applying element-wise OR to allow the creation of new edges)
@@ -79,10 +100,11 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
         # ----------------------------------------------------------------------
         # Step 1: sample random topology
         adj_matrix = np.random.choice([0, 1],
-                                      # non-uniform prob, add: p=[0.7, 0.3])
+                                      # for non-uniform prob: p=[0.7, 0.3])
                                       size=(num_vertices,
                                             num_vertices))
 
+        # Continual Learning support (creating a mask from base topology)
         if base_topology is not None:
             # mask topology excluding the output layer
             # (applying element-wise OR to allow the creation of new edges)
@@ -90,40 +112,57 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
             mask = np.logical_or(adj_matrix[:base_n,:base_n], base_topology)
             adj_matrix[:base_n-1,:base_n-1] = mask[:-1,:-1]
             adj_matrix[-1:,-1:] = mask[-1:,-1:] # output layer
-
-        # upper-triangular matrix; ensure no self-connections / prevent cycles
+        
+        # ----------------------------------------------------------------------
+        # Step 2: Ensure graph is acyclic (upper triangular matrix)
+        # ensure no self-connections / prevent cycles
         adj_matrix = np.triu(adj_matrix, 1)
 
         # ----------------------------------------------------------------------
-        # Step 2: establish intermediary connections (if applicable)
+        # Step 3: compute precessor & successor lists
         pred, succ = predecessor_successor_lists(adj_matrix)
 
+        # ----------------------------------------------------------------------
+        # Step 4: establish intermediary connections (if needed)
         in_idx = 0
         out_idx = len(adj_matrix) - 1
 
-        # ensure all operations have at least 1 input if they have an output
         for op_idx, conns in enumerate(pred):
             if op_idx == in_idx or op_idx == out_idx:
                 # skip input/output stems
                 continue
 
+            # Step 4.a
             elif len(conns) == 0 and len(succ[op_idx]) > 0:
                 # has outputs but no inputs; connect to the input stem
                 pred[op_idx].append(in_idx)
                 succ[in_idx].append(op_idx)
-                adj_matrix[in_idx][op_idx] = adj_matrix[op_idx][in_idx] = 1
+                # sets edges from in_idx to op_idx (to maintain triu)
+                adj_matrix[in_idx][op_idx] = 1
 
+            # Step 4.b
             elif len(conns) > 0 and len(succ[op_idx]) == 0:
                 # has inputs but no outputs; connect to output stem
                 pred[out_idx].append(op_idx)
                 succ[op_idx].append(out_idx)
-                adj_matrix[out_idx][op_idx] = adj_matrix[op_idx][out_idx] = 1
+                # sets edge from op_idx to out_idx (to maintain triu)
+                adj_matrix[op_idx][out_idx] = 1
 
-        # upper triangular matrix (again, post intermediary connections)
-        # this is necessary as cycles could be formed within the intermediate
-        # connections above (force-connecting nodes to the input stem)
-        adj_matrix = np.triu(adj_matrix, 1)
+        # [REMOVED]: this is unnecessary as any enforced connections CANNOT
+        # create cycles (when step 4.a and 4.b apply the connections to the 
+        # upper triangle; this has been fixed).
 
+        # force upper triangular matrix (again, post intermediary connections)
+        # adj_matrix = np.triu(adj_matrix, 1)
+
+
+        # ----------------------------------------------------------------------
+        # Step 5: trim isolates/degree zero nodes (if any exist)
+        adj_matrix = trim_isolate_nodes(adj_matrix)
+
+        # ----------------------------------------------------------------------
+        # Step 6: check if the resulting DAG is a rooted tree
+        # Theoretically, this should always be true
         if dag_is_rooted_tree(adj_matrix):
             # valid multi-branch neural network topology
             return adj_matrix
@@ -139,16 +178,22 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                             in_stem_shape, out_stem_shape,
                             default_ops=None, initial_op_id=0):
         """
-        Takes an architecture as an adjacency matrix + input/output shapes,
-        and assigns valid operations for all nodes.
+        Shape-aware operation assignment algorithm.
 
-        This method uses DFS to propagate feature shapes across the graph and
+        This fuction takes an architecture as an adjacency matrix + input/output 
+        shapes, and assigns valid operations for all nodes.
+
+        This function is used for both the initial sample and the extension of 
+        the network.
+
+        We use DFS to propagate feature shapes across the graph and
         find valid operations/hyperparameters (e.g. too many reduction ops
         could yield a (0x0) output, etc.). Additionally, concatenation is also
         applied where applicable.
 
         If a `default_ops` parameter is given, the function will extend the
         missing nodes.
+
         """
 
         num_vertices = len(adj_matrix)
@@ -299,6 +344,22 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
             3. Adjacency matrix has no isolates (0-column/rows)
             4. Has a valid respective list of operations/nodes
 
+        This is accomplished through 2 overarching steps: 
+            1. Generating a valid DNN graph topology.
+            2. Assigning valid operations (that conform to the propagated \
+            feature map sizes) to each node in the graph.
+
+        Author's note/anecdote: upon inspection of NASLib and other existing 
+        open-source NAS frameworks (primarily to study the inner-workings of 
+        NAS), I found that the sampling of architectures was somewhat lacking. 
+        Either blanket padding was used to maintain consistent feature map 
+        dimensinos was used, or brute-forcing was employed to find valid 
+        architectures (e.g. by checking against queryable benchmarks 
+        [https://github.com/automl/NASLib/blob/8cb5d2ba1e29784de43039d9824c68\
+        e88fb1a1da/naslib/search_spaces/nasbench101/graph.py#L210]). To 
+        overcome this issue, a deterministic sampling algorithm was developed 
+        to efficiently and effectively sample across the entire search space.
+
         Args:
             in_shape (:obj:`tuple`): the 4-dimensional input shape (BxCxHxW) \
             expected at the input node of the graph
@@ -330,15 +391,11 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
 
             try:
                 # --------------------------------------------------------------
-                # Steps 1 & 2: sample a valid architecture topology
+                # Steps 1: sample a valid topology
                 adj_matrix = self.__generate_topology(self.num_vertices)
 
                 # --------------------------------------------------------------
-                # Step 3: trim degree zero nodes (if any exist)
-                adj_matrix = trim_isolate_nodes(adj_matrix)
-
-                # --------------------------------------------------------------
-                # Step 4: sample random valid operations for the given topology
+                # Step 2: sample random valid operations for the given topology
                 ops = self.__assign_operations(adj_matrix,
                                                in_shape, out_shape,
                                                initial_op_id=initial_op_id)
@@ -423,16 +480,12 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
 
             try:
                 # --------------------------------------------------------------
-                # Steps 1 & 2: extend adjacency matrix by `n_extend`
+                # Steps 1: extend adjacency matrix by `n_extend`
                 ext_adj = self.__generate_topology(extended_shape,
                                                    base_topology=adj_matrix)
 
                 # --------------------------------------------------------------
-                # Step 3: trim degree zero nodes (if any exist)
-                ext_adj = trim_isolate_nodes(ext_adj)
-
-                # --------------------------------------------------------------
-                # Step 4: sample valid operations for the given topology
+                # Step 2: sample valid operations for the given topology
                 out_shape = ops[-1].keywords['out_shape']
                 initial_id = initial_op_id or BaseOperation.get_auto_id()
                 ext_ops = self.__assign_operations(ext_adj,
@@ -464,7 +517,4 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
 
         raise InvalidArchitectureException(code=3,
                                            msg=exc_msg)
-
-
-
-
+    

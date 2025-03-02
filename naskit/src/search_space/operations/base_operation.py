@@ -6,6 +6,7 @@ from ...utilities.partial_wrapper import PartialWrapper
 import torch.nn as nn
 from ...utilities.metadata.operational_metadata import OperationMetadata
 from enum import auto
+
 class BaseOperation(nn.Module, abc.ABC):
     """
     Abstract skeleton for operations on the edges of the \
