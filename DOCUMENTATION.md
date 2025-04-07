@@ -34,11 +34,13 @@ While tools like NASLib and DARTS provide building blocks for NAS, they are ofte
 ## Key Features
 
 - [x] Constraint-based DAG sampling for valid architecture generation  
-- [x] Plug-and-play search spaces and algorithms  
+- [x] Modular search spaces and algorithms  
 - [x] Dataset and evaluator abstraction  
 - [x] Reproducible configurations and seeding  
 - [x] Lightweight logging, visualization, and export options  
-- [x] Built-in support for macro-architecture NAS  
+- [x] Built-in support for macro-architecture NAS
+- [x] Support for NASBench-style datasets
+- [x] Support for Continual Learning hooks
 
 ---
 
