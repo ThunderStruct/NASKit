@@ -1,11 +1,11 @@
 from ..task.task_manager import TaskManager
 from ..search_algorithms.cl_optimizer_protocol import CLOptimizerProtocol
 from ..utilities.functional.env_utils import get_system_usage
-from .nas import NAS
+from .nas_pipeline import NASPipeline
 from ..utilities.logger import Logger
 from ..evaluation_strategy.cl_evaluation_protocol import CLEvaluatorProtocol
 
-class ContinualNAS(NAS):
+class ContinualNASPipeline(NASPipeline):
 
     def __init__(self,
                  search_algorithm,
@@ -14,9 +14,9 @@ class ContinualNAS(NAS):
 
         self.__encountered_tasks = []
 
-        super(ContinualNAS, self).__init__(search_algorithm,
-                                           evaluation_strategy,
-                                           visualize_candidates)
+        super(ContinualNASPipeline, self).__init__(search_algorithm,
+                                                   evaluation_strategy,
+                                                   visualize_candidates)
 
     def run(self, task_manager, dir='./nas_results/'):
         """

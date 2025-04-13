@@ -1,4 +1,5 @@
 from .base_operation import BaseOperation
+
 class AbstractOperation(BaseOperation):
     """
     Purely virtual class used to distinguish between the generic, sample-able

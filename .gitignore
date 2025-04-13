@@ -180,3 +180,8 @@ results/
 # queryable benchmarks (NASBench, etc.)
 naskit/src/queryable_benchmarks/**/*.tfrecord
 
+# NASKit meta evaluations
+experiments/naskit_meta_evaluations
+
+# Temporarily ignore documentation
+./DOCUMENTATION.md

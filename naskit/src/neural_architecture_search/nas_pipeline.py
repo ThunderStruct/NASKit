@@ -3,19 +3,25 @@ from ..search_space.model.network import Network
 from ..performance_metrics.sys_metrics import SystemMetrics
 from ..utilities.logger import Logger
 from ..task.base_task import BaseTask
+from ..search_space import BaseSearchSpace
+from ..search_algorithms import BaseOptimizer
+from ..evaluation_strategy import BaseEvaluator
 import torch
 import gc
 
-class NAS:
+class NASPipeline:
 
     def __init__(self,
-                 search_algorithm,
-                 evaluation_strategy,
+                 search_algorithm=None,
+                 evaluation_strategy=None,
                  visualize_candidates=True,
                  **kwargs):
 
+        self.hooks = {
+            'post_sample': [],
+            
+        }
         self.sys_metrics = SystemMetrics()
-        self.visualize_candidates = visualize_candidates
 
         # SEARCH ALGORITHM INIT
         self.optimizer = search_algorithm
@@ -23,6 +29,75 @@ class NAS:
         # EVALUATION STRATEGY INIT
         self.evaluator = evaluation_strategy
 
+    
+    ############################################################################
+    # SETTERS
+    ############################################################################
+
+    def set_search_space(self, search_space):
+        """
+        Set the search space for the NAS pipeline
+
+        Args:
+            search_space \
+                (:class:`~naskit.src.search_space.search_space.SearchSpace`): \
+                    The search space to use for the NAS pipeline
+        """
+        assert isinstance(search_space, BaseSearchSpace), (
+            'Assigned search space must be of type `BaseSearchSpace`. '
+            f'Type {type(search_space)} was given instead.'
+        )
+
+        self.optimizer.set_search_space(search_space)
+
+    def set_optimizer(self, optimizer):
+        """
+        Set the optimizer for the NAS pipeline
+        """
+        assert isinstance(optimizer, BaseOptimizer), (
+            'Assigned optimizer must be of type `BaseOptimizer`. '
+            f'Type {type(optimizer)} was given instead.'
+        )   
+
+        self.optimizer = optimizer
+
+    def set_evaluator(self, evaluator):
+        """
+        Set the evaluator for the NAS pipeline
+        """
+        assert isinstance(evaluator, BaseEvaluator), (
+            'Assigned evaluator must be of type `BaseEvaluator`. '
+            f'Type {type(evaluator)} was given instead.'
+        )
+        self.evaluator = evaluator
+
+    ############################################################################
+    # UTILITIES
+    ############################################################################
+
+    def free_mem(self):
+        """
+        This should be the only point of garbage collection as
+        :func:`gc.collect` can be computationally expensive. `del` calls
+        throughout the NAS runs will be freed here
+        """
+        gc.collect()
+
+        if self.evaluator.device.type != 'cpu':
+            torch.cuda.empty_cache()
+
+
+    def reproduce(self, serialized_graph):
+        """
+        """
+
+        model = Network.deserialize(serialized_graph)
+        self.evaluate(model, 0)
+
+
+    ############################################################################
+    # NAS LOOP
+    ############################################################################
 
     def optimize_candidates(self, models, nas_epoch, task):
         for model in models:
@@ -53,33 +128,30 @@ class NAS:
             self.optimizer.add_results(model.metrics.aggregate())
 
 
-    def free_mem(self):
-        """
-        This should be the only point of garbage collection as
-        :func:`gc.collect` can be computationally expensive. `del` calls
-        throughout the NAS runs will be freed here
-        """
-        gc.collect()
-
-        if self.evaluator.device.type != 'cpu':
-            torch.cuda.empty_cache()
-
-
-    def reproduce(self, serialized_graph):
-        """
-        """
-
-        model = Network.deserialize(serialized_graph)
-        self.evaluate(model, 0)
-
-
     def run(self, task, dir='./nas_results/'):
         """
         """
 
+        # ----------------------------------------------------------------------
+        # Pre-run checks
         assert isinstance(task, BaseTask), (
             'Assigned task must be of type `BaseTask`. '
             f'Type {type(task)} was given instead.'
+        )
+
+        assert isinstance(self.search_space, BaseSearchSpace), (
+            'A valid search space of type `BaseSearchSpace` must be set. '
+            f'Type {type(self.search_space)} was given instead.'
+        )
+
+        assert isinstance(self.optimizer, BaseOptimizer), (
+            'A valid optimizer of type `BaseOptimizer` must be set. '
+            f'Type {type(self.optimizer)} was given instead.'
+        )
+
+        assert isinstance(self.evaluator, BaseEvaluator), (
+            'A valid evaluator of type `BaseEvaluator` must be set. '
+            f'Type {type(self.evaluator)} was given instead.'
         )
 
         # save task details prior to runnning NAS in case of abortion
@@ -99,7 +171,12 @@ class NAS:
             models = self.optimizer.sample()
             if models is None or not len(models):
                 # could not find a valid architecture after a number of
-                # attempts
+                # attempts. 
+                # Although the deterministic sampling approach should always 
+                # return a valid architecture, the search space and solution 
+                # space could be completely disjoint (i.e., the user sets 
+                # a list of operations for the search space that are 
+                # incompatible with the given task).
                 continue
 
             # train sampled network
@@ -149,9 +226,9 @@ class NAS:
         top_train_acc = max(self.optimizer.top_metrics['train_avg_acc'])
         top_val_acc = max(self.optimizer.top_metrics['val_avg_acc'])
         Logger.success(f'NAS optimization for task: {str(task.id)} '
-                    f'v.{task.version} | '
-                    f'{str(task.name)} is complete! Top1 train_acc: '
-                    f'{top_train_acc}, Top1 val_acc: {top_val_acc}')
+                       f'v.{task.version} | '
+                       f'{str(task.name)} is complete! Top1 train_acc: '
+                       f'{top_train_acc}, Top1 val_acc: {top_val_acc}')
         Logger.separator()
 
 

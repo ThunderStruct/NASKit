@@ -18,13 +18,12 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
     Often called "Layer-Wise",  "Chain-Structured", or "Global" Search Space
     in the literature. This Search Space is expansive (therefore
     computationally expensive to optimize) as it contains all
-    `num_vertices` x `num_vertices` DAG-based architectures (i.e. not just
-    sequential/chain architectures, but also multi-branch topologies).
+    `num_vertices` x `num_vertices` DAG-represented architectures.
 
-    Single-branch encoding is supported optionally.
+    Single-branch encoding is supported optionally for experimental purposes.
     """
 
-    def __init__(self, num_vertices, operations, encoding):
+    def __init__(self, num_vertices, operations, encoding='graph'):
         super(MacroSearchSpace, self).__init__(num_vertices, operations,
                                                encoding)
 
@@ -216,11 +215,11 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
         topological_orders = get_topological_orders(pred=pred)
 
         # find output node idx
-        out_idx = num_vertices - 1
+        out_idx = num_vertices - 1  # default output idx
         for idx, s_list in enumerate(succ):
             if len(s_list) == 0:
                 # output node found; 0 successors
-                op_idx = idx
+                out_idx = idx
                 break
 
         def dfs_partials(op_idx):
