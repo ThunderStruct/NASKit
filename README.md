@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center">Neural Architecture Search you can take apart.</h3>
+<h3 align="center">A Modular Research Toolkit for Neural Architecture Search</h3>
 
 <p align="center">
   An open-source PyTorch platform for inventing, testing and comparing NAS methods.<br>
