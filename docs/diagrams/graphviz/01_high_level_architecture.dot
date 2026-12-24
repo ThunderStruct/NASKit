@@ -1,0 +1,209 @@
+// NASKit High-Level System Architecture
+// Compile with: dot -Tpdf 01_high_level_architecture.dot -o 01_high_level_architecture.pdf
+// Or: dot -Tsvg 01_high_level_architecture.dot -o 01_high_level_architecture.svg
+
+digraph NASKitArchitecture {
+    // Global settings
+    rankdir=TB;
+    compound=true;
+    splines=ortho;
+    nodesep=0.8;
+    ranksep=1.2;
+
+    node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // ==========================================================================
+    // USER INTERFACE LAYER
+    // ==========================================================================
+
+    subgraph cluster_user_layer {
+        label="User Interface Layer";
+        style=filled;
+        color=lightgrey;
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        user_config [label="User Configuration", fillcolor="#ecf0f1"];
+        task_def [label="Task Definition", fillcolor="#ecf0f1"];
+
+        user_config -> task_def [style=bold, color="#2c3e50"];
+    }
+
+    // ==========================================================================
+    // ORCHESTRATION LAYER
+    // ==========================================================================
+
+    subgraph cluster_orchestration {
+        label="Orchestration Layer";
+        style=filled;
+        color="#fadbd8";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        nas_controller [label="NASController\n(Pipeline Coordinator)",
+                       fillcolor="#e74c3c",
+                       fontcolor=white,
+                       penwidth=2];
+    }
+
+    // ==========================================================================
+    // CORE COMPONENTS LAYER
+    // ==========================================================================
+
+    subgraph cluster_core {
+        label="Core Components Layer";
+        style=filled;
+        color="#d6eaf8";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        rank=same;
+
+        search_space [label="SearchSpace\n━━━━━━━━━\nMacroSearchSpace\nNASBenchSearchSpace\nCellSearchSpace",
+                     fillcolor="#3498db",
+                     fontcolor=white,
+                     penwidth=2];
+
+        optimizer [label="Optimizer\n━━━━━━━━━\nRandomSearch\nGeneticAlgorithms\nReinforcementLearning",
+                  fillcolor="#2ecc71",
+                  fontcolor=white,
+                  penwidth=2];
+
+        evaluator [label="Evaluator\n━━━━━━━━━\nImageClassificationEvaluator\nQueryableBenchmarkEvaluator",
+                  fillcolor="#f39c12",
+                  fontcolor=white,
+                  penwidth=2];
+    }
+
+    // ==========================================================================
+    // PRIMITIVES LAYER
+    // ==========================================================================
+
+    subgraph cluster_primitives {
+        label="Primitives Layer";
+        style=filled;
+        color="#ebdef0";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        rank=same;
+
+        network [label="Network\n━━━━━━━━━\nnn.Module + nx.DiGraph\nDAG Representation",
+                fillcolor="#9b59b6",
+                fontcolor=white,
+                penwidth=2];
+
+        operations [label="Operations\n━━━━━━━━━\nSpatialOps\nReductionOps\nCompositeOps\nActivationOps",
+                   fillcolor="#1abc9c",
+                   fontcolor=white,
+                   penwidth=2];
+
+        metrics [label="Metrics\n━━━━━━━━━\nModelMetrics\nOptimizerMetrics\nEvaluationMetrics",
+                fillcolor="#34495e",
+                fontcolor=white,
+                penwidth=2];
+
+        task [label="Task\n━━━━━━━━━\nVisionTask\nAudioTask\nTextTask",
+             fillcolor="#e67e22",
+             fontcolor=white,
+             penwidth=2];
+    }
+
+    // ==========================================================================
+    // INFRASTRUCTURE LAYER
+    // ==========================================================================
+
+    subgraph cluster_infrastructure {
+        label="Infrastructure Layer";
+        style=filled;
+        color="#eaecee";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        rank=same;
+
+        graph_utils [label="Graph Utilities\n━━━━━━━━━\nDAG Validation\nTopology Enforcement\nShape Propagation\nWL Hashing",
+                    fillcolor="#95a5a6",
+                    penwidth=2];
+
+        serialization [label="Serialization\n━━━━━━━━━\nMetadata System\nJSON Export\nCheckpointing",
+                      fillcolor="#95a5a6",
+                      penwidth=2];
+
+        logging [label="Logging & Monitoring\n━━━━━━━━━\nTraining Logs\nSystem Metrics\nVisualization",
+                fillcolor="#95a5a6",
+                penwidth=2];
+    }
+
+    // ==========================================================================
+    // VERTICAL CONNECTIONS (Layer-to-Layer)
+    // ==========================================================================
+
+    // User → Orchestration
+    task_def -> nas_controller [label="configure", style=bold, color="#2c3e50", penwidth=2];
+
+    // Orchestration → Core Components
+    nas_controller -> optimizer [label="assign task\nsample", color="#2ecc71", penwidth=1.5];
+    nas_controller -> evaluator [label="optimize\ncandidate", color="#f39c12", penwidth=1.5];
+    nas_controller -> task [label="get shapes\nloaders", style=dashed, color="#e67e22"];
+
+    // Core Components → Primitives
+    optimizer -> search_space [label="sample\narchitecture", dir=both, color="#3498db", penwidth=1.5];
+    search_space -> network [label="compile", color="#9b59b6", penwidth=1.5];
+    evaluator -> network [label="train\nforward pass", color="#9b59b6", penwidth=1.5];
+    task -> search_space [label="provides", color="#3498db"];
+
+    // Primitives Internal
+    network -> operations [label="contains\nas nodes", color="#1abc9c"];
+    evaluator -> metrics [label="record", color="#34495e"];
+    optimizer -> metrics [label="track", color="#34495e"];
+
+    // Primitives → Infrastructure
+    search_space -> graph_utils [label="validate\nDAG", color="#7f8c8d"];
+    network -> graph_utils [label="topology\nutils", color="#7f8c8d"];
+    network -> serialization [label="save\nmodel", color="#7f8c8d"];
+    metrics -> serialization [label="export\nCSV/JSON", color="#7f8c8d"];
+    evaluator -> logging [label="log\ntraining", color="#7f8c8d"];
+
+    // ==========================================================================
+    // EXTENSION POINTS (Dashed borders)
+    // ==========================================================================
+
+    // Legend
+    subgraph cluster_legend {
+        label="Legend";
+        style="rounded,dashed";
+        color="#2c3e50";
+        fontsize=10;
+
+        leg_extension [label="Extension Point\n(Abstract Base Class)",
+                      style="rounded,filled,dashed",
+                      fillcolor="#d5d8dc",
+                      penwidth=2];
+
+        leg_concrete [label="Concrete Implementation",
+                     style="rounded,filled",
+                     fillcolor="#d5d8dc",
+                     penwidth=2];
+
+        leg_extension -> leg_concrete [style=invis];
+    }
+
+    // Mark extension points with dashed borders
+    search_space [style="rounded,filled,dashed"];
+    optimizer [style="rounded,filled,dashed"];
+    evaluator [style="rounded,filled,dashed"];
+    operations [style="rounded,filled,dashed"];
+
+    // ==========================================================================
+    // LAYOUT HINTS
+    // ==========================================================================
+
+    // Force vertical ordering
+    {rank=min; user_config; task_def;}
+    {rank=same; nas_controller;}
+    {rank=same; search_space; optimizer; evaluator;}
+    {rank=same; network; operations; metrics; task;}
+    {rank=max; graph_utils; serialization; logging;}
+}

@@ -1,0 +1,245 @@
+// Search Space Sampling Flowchart - Deterministic Shape-Aware Algorithm
+// Compile with: dot -Tpdf 03_search_space_sampling.dot -o 03_search_space_sampling.pdf
+
+digraph SearchSpaceSampling {
+    // Global settings
+    rankdir=TB;
+    splines=ortho;
+    nodesep=0.7;
+    ranksep=0.9;
+
+    node [fontname="Helvetica", fontsize=10];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // ==========================================================================
+    // START/END
+    // ==========================================================================
+
+    start [label="START\nsample(in_shape, out_shape)", shape=ellipse,
+           style=filled, fillcolor="#2ecc71", fontcolor=white, penwidth=2];
+
+    success [label="RETURN\n(adj_matrix, operations)", shape=ellipse,
+             style=filled, fillcolor="#2ecc71", fontcolor=white, penwidth=2];
+
+    fail [label="RAISE\nInvalidArchitectureException\ncode=3: Max attempts", shape=ellipse,
+          style=filled, fillcolor="#e74c3c", fontcolor=white, penwidth=2];
+
+    // ==========================================================================
+    // TOPOLOGY GENERATION PHASE
+    // ==========================================================================
+
+    init_attempt [label="attempt = 0", shape=box, style="rounded,filled", fillcolor="#ecf0f1"];
+
+    check_attempts [label="attempt <\nmax_attempts?", shape=diamond,
+                    style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    gen_topo [label="Generate Random Topology\nnp.random.choice([0,1])",
+              shape=box, style="rounded,filled", fillcolor="#3498db", fontcolor=white];
+
+    upper_tri [label="Enforce Upper Triangular\nnp.triu(adj, k=1)",
+               shape=box, style="rounded,filled", fillcolor="#3498db", fontcolor=white];
+
+    compute_pred [label="Compute Predecessor/\nSuccessor Lists",
+                  shape=box, style="rounded,filled", fillcolor="#3498db", fontcolor=white];
+
+    fix_conn [label="Fix Connectivity\nOrphan nodes → connect\nto input/output",
+              shape=box, style="rounded,filled", fillcolor="#3498db", fontcolor=white];
+
+    trim_iso [label="Trim Isolate Nodes",
+              shape=box, style="rounded,filled", fillcolor="#3498db", fontcolor=white];
+
+    rooted_tree [label="dag_is_rooted_tree?\nSingle root/output\nPath exists?",
+                 shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    // ==========================================================================
+    // OPERATION ASSIGNMENT PHASE (DFS)
+    // ==========================================================================
+
+    init_ops [label="Initialize ops list\nops = [None] × num_vertices",
+              shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    set_stems [label="Set Input/Output Stems\nops[0] = InputStem\nFind output idx",
+               shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    compute_topo [label="Compute Topological Orders\nget_topological_orders()",
+                  shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    dfs_start [label="Start DFS from\noutput node",
+               shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    dfs_node [label="Visit Node: op_idx",
+              shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    memo_check [label="ops[op_idx]\nalready assigned?",
+                shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    return_memo [label="Return out_shape\n(memoized)",
+                 shape=box, style="rounded,filled", fillcolor="#95a5a6"];
+
+    // Shape Propagation
+    count_pred [label="len(preds[op_idx])",
+                shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    single_input [label="Single Input\nin_shape = DFS(pred[0])",
+                  shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    multi_input [label="Multiple Inputs\nshapes = [DFS(p) for p in preds]",
+                 shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    align_concat [label="in_shape =\nAlignConcat.compute_shape(shapes)",
+                  shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    is_output [label="op_idx ==\nout_idx?",
+               shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    set_output [label="ops[op_idx] = OutputStem",
+                shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    // Operation Filtering
+    filter_ops [label="For each operation:\nGet valid partials for in_shape",
+                shape=box, style="rounded,filled", fillcolor="#1abc9c", fontcolor=white];
+
+    valid_check [label="len(valid_partials)\n> 0?",
+                 shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    raise_no_op [label="RAISE\ncode=2: No valid operation",
+                 shape=box, style=filled, fillcolor="#e74c3c", fontcolor=white];
+
+    // Weight Hooks
+    init_weights [label="Init uniform weights\nweights = {op: 1.0}",
+                  shape=box, style="rounded,filled", fillcolor="#8e44ad", fontcolor=white];
+
+    apply_hooks [label="Apply Weight Hooks Stack\nDepth, shape, preds context",
+                 shape=box, style="rounded,filled", fillcolor="#8e44ad", fontcolor=white];
+
+    normalize [label="Normalize weights\nsum = 1.0",
+               shape=box, style="rounded,filled", fillcolor="#8e44ad", fontcolor=white];
+
+    // Selection
+    selector_check [label="selector\nprovided?",
+                    shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    selector_call [label="chosen = selector(\nchoice_id, choices,\nweights, context)",
+                   shape=box, style="rounded,filled", fillcolor="#16a085", fontcolor=white];
+
+    random_choice [label="chosen = np.random.choice(\nvalid_partials, p=weights)",
+                   shape=box, style="rounded,filled", fillcolor="#16a085", fontcolor=white];
+
+    assign_op [label="ops[op_idx] = chosen\nAssign unique ID",
+               shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white];
+
+    dfs_done [label="All nodes\nvisited?",
+              shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    // Final Validation
+    final_valid [label="_architecture_is_valid?\ndag_is_rooted_tree(adj, ops)",
+                 shape=diamond, style=filled, fillcolor="#f39c12", fontcolor=white];
+
+    retry [label="attempt += 1",
+           shape=box, style="rounded,filled", fillcolor="#e67e22", fontcolor=white];
+
+    // ==========================================================================
+    // FLOW CONNECTIONS
+    // ==========================================================================
+
+    // Main flow
+    start -> init_attempt;
+    init_attempt -> check_attempts;
+    check_attempts -> gen_topo [label="Yes", color="#2ecc71"];
+    check_attempts -> fail [label="No", color="#e74c3c"];
+
+    // Topology phase
+    gen_topo -> upper_tri;
+    upper_tri -> compute_pred;
+    compute_pred -> fix_conn;
+    fix_conn -> trim_iso;
+    trim_iso -> rooted_tree;
+    rooted_tree -> init_ops [label="Valid", color="#2ecc71"];
+    rooted_tree -> retry [label="Invalid", color="#e74c3c"];
+
+    // DFS phase
+    init_ops -> set_stems;
+    set_stems -> compute_topo;
+    compute_topo -> dfs_start;
+    dfs_start -> dfs_node;
+    dfs_node -> memo_check;
+    memo_check -> return_memo [label="Yes", color="#95a5a6"];
+    memo_check -> count_pred [label="No", color="#2ecc71"];
+
+    // Shape propagation
+    count_pred -> single_input [label="1"];
+    count_pred -> multi_input [label="> 1"];
+    single_input -> is_output;
+    multi_input -> align_concat;
+    align_concat -> is_output;
+
+    // Output vs intermediate
+    is_output -> set_output [label="Yes", color="#2ecc71"];
+    is_output -> filter_ops [label="No", color="#3498db"];
+    set_output -> assign_op;
+
+    // Operation filtering
+    filter_ops -> valid_check;
+    valid_check -> raise_no_op [label="No", color="#e74c3c"];
+    valid_check -> init_weights [label="Yes", color="#2ecc71"];
+
+    // Weight hooks
+    init_weights -> apply_hooks;
+    apply_hooks -> normalize;
+    normalize -> selector_check;
+
+    // Selection
+    selector_check -> selector_call [label="Yes (RL)", color="#16a085"];
+    selector_check -> random_choice [label="No", color="#16a085"];
+    selector_call -> assign_op;
+    random_choice -> assign_op;
+
+    // DFS continuation
+    assign_op -> dfs_done;
+    dfs_done -> dfs_node [label="No", color="#9b59b6", constraint=false];
+    dfs_done -> final_valid [label="Yes", color="#2ecc71"];
+
+    // Final validation
+    final_valid -> success [label="Valid", color="#2ecc71", penwidth=2];
+    final_valid -> retry [label="Invalid", color="#e74c3c"];
+
+    // Retry logic
+    retry -> check_attempts [constraint=false];
+    raise_no_op -> retry [style=dashed, color="#e74c3c"];
+    return_memo -> dfs_node [style=dashed, color="#95a5a6", constraint=false];
+
+    // ==========================================================================
+    // LAYOUT HINTS
+    // ==========================================================================
+
+    {rank=min; start;}
+    {rank=same; init_attempt;}
+    {rank=same; check_attempts;}
+    {rank=same; gen_topo; retry;}
+    {rank=same; upper_tri;}
+    {rank=same; compute_pred;}
+    {rank=same; fix_conn;}
+    {rank=same; trim_iso;}
+    {rank=same; rooted_tree;}
+    {rank=same; init_ops;}
+    {rank=same; set_stems;}
+    {rank=same; compute_topo;}
+    {rank=same; dfs_start;}
+    {rank=same; dfs_node; return_memo;}
+    {rank=same; memo_check;}
+    {rank=same; count_pred;}
+    {rank=same; single_input; multi_input;}
+    {rank=same; align_concat;}
+    {rank=same; is_output;}
+    {rank=same; set_output; filter_ops;}
+    {rank=same; valid_check; raise_no_op;}
+    {rank=same; init_weights;}
+    {rank=same; apply_hooks;}
+    {rank=same; normalize;}
+    {rank=same; selector_check;}
+    {rank=same; selector_call; random_choice;}
+    {rank=same; assign_op;}
+    {rank=same; dfs_done;}
+    {rank=same; final_valid;}
+    {rank=max; success; fail;}
+}

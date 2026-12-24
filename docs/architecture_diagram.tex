@@ -1,0 +1,74 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usetikzlibrary{shapes.geometric, arrows, positioning, calc, fit, backgrounds}
+
+\begin{document}
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    auto,
+    block/.style={
+        rectangle, 
+        draw, 
+        fill=blue!20, 
+        text width=8em, 
+        text centered, 
+        rounded corners, 
+        minimum height=4em
+    },
+    line/.style={
+        draw, 
+        -latex', 
+        thick
+    },
+    dashed_line/.style={
+        draw, 
+        -latex', 
+        thick, 
+        dashed
+    },
+    container/.style={
+        draw, 
+        rectangle, 
+        dashed, 
+        inner sep=1em, 
+        fill=gray!5
+    }
+]
+
+    % Nodes
+    \node [block, fill=red!20] (controller) {\textbf{NASController}};
+    
+    \node [block, below=of controller] (optimizer) {\textbf{Optimizer}\\(Search Strategy)};
+    
+    \node [block, right=of optimizer, xshift=2cm] (search_space) {\textbf{Search Space}};
+    
+    \node [block, left=of optimizer, xshift=-2cm] (evaluator) {\textbf{Evaluator}\\(Performance Estimation)};
+    
+    \node [block, below=of evaluator] (model) {\textbf{Model / Candidate}};
+    
+    \node [block, below=of optimizer] (logger) {\textbf{Metrics / CSV}};
+
+    % Containers
+    \begin{scope}[on background layer]
+        \node[container, fit=(optimizer) (search_space) (evaluator) (model), label=below:\textit{Core NAS Loop}] (core_loop) {};
+    \end{scope}
+
+    % Edges
+    
+    % Controller Orchestration
+    \path [line] (controller) -- node [midway] {orchestrates} (optimizer);
+    \path [line] (controller) -| (evaluator);
+    
+    % Search Loop
+    \path [line] (optimizer) -- node [above] {1. Sample} (search_space);
+    \path [line] (search_space) -- node [below] {2. Return Arch} (optimizer);
+    
+    \path [line] (optimizer) -- node [left] {3. Submit Candidate} (evaluator);
+    \path [line] (evaluator) -- node [right] {Evaluate} (model);
+    \path [line] (model) -- node [left] {Metrics} (evaluator);
+    
+    \path [line] (evaluator) -- node [midway] {4. Feedback (Accuracy/Loss)} (optimizer);
+    
+    \path [dashed_line] (evaluator) |- (logger);
+
+\end{tikzpicture}
+\end{document}

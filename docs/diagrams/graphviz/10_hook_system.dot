@@ -1,0 +1,105 @@
+// Operation Weight Hook System
+// Compile with: dot -Tpdf 10_hook_system.dot -o 10_hook_system.pdf
+
+digraph HookSystem {
+    rankdir=TB;
+    splines=ortho;
+    nodesep=1.0;
+    ranksep=1.0;
+
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // Input
+    start [label="Input: Operation Set\n{Conv3x3, MaxPool, ReLU, BatchNorm}",
+           shape=ellipse, fillcolor="#3498db", fontcolor=white, penwidth=2];
+
+    context [label="Context Information:\n• topological_order: 3\n• max_depth: 5\n• predecessors: [Conv3x3]\n• in_shape: (64, 28, 28)\n• all_sampled: [(InputStem, 0), (Conv3x3, 1)]",
+             shape=note, fillcolor="#d5d8dc"];
+
+    // Hook 0 (default)
+    h0_label [label="Hook 0: uniform_operation_weights\n(Default)", shape=note,
+              fillcolor="#8e44ad", fontcolor=white, fontsize=11];
+
+    h0 [label="Initialize Uniform Weights\nweights = {op: 1.0 for op in operations}",
+        fillcolor="#9b59b6", fontcolor=white];
+
+    h0_out [label="Output:\n{Conv3x3: 0.25, MaxPool: 0.25,\n ReLU: 0.25, BatchNorm: 0.25}",
+            fillcolor="#d2b4de"];
+
+    // Hook 1 (custom)
+    h1_label [label="Hook 1: depth_bias\n(Custom)", shape=note,
+              fillcolor="#8e44ad", fontcolor=white, fontsize=11];
+
+    h1 [label="Depth-Based Bias\nif topological_order > max_depth/2:\n    weights[Conv] *= 2.0\n    weights[Pool] *= 0.5",
+        fillcolor="#9b59b6", fontcolor=white];
+
+    h1_calc [label="Calculation:\ntopological_order=3 > max_depth/2=2.5 ✓\nConv3x3: 0.25 × 2.0 = 0.50\nMaxPool: 0.25 × 0.5 = 0.125\nReLU: 0.25 (unchanged)\nBatchNorm: 0.25 (unchanged)",
+             shape=note, fillcolor="#d5d8dc"];
+
+    h1_norm [label="Normalize to sum=1.0\ntotal = 0.50 + 0.125 + 0.25 + 0.25 = 1.125\nweights = {k: v/total for k, v in weights}",
+             fillcolor="#9b59b6", fontcolor=white];
+
+    h1_out [label="Output:\n{Conv3x3: 0.44, MaxPool: 0.11,\n ReLU: 0.22, BatchNorm: 0.22}",
+            fillcolor="#d2b4de"];
+
+    // Hook 2 (custom)
+    h2_label [label="Hook 2: shape_aware_filter\n(Custom)", shape=note,
+              fillcolor="#8e44ad", fontcolor=white, fontsize=11];
+
+    h2 [label="Shape-Aware Filtering\nif in_shape[1] < 32: # small spatial\n    weights.pop(MaxPool) # remove pooling",
+        fillcolor="#9b59b6", fontcolor=white];
+
+    h2_calc [label="Calculation:\nin_shape=(64, 28, 28)\n28 < 32 ✓\nRemove MaxPool from weights",
+             shape=note, fillcolor="#d5d8dc"];
+
+    h2_norm [label="Normalize to sum=1.0\ntotal = 0.44 + 0.22 + 0.22 = 0.88\nweights = {k: v/total for k, v in weights}",
+             fillcolor="#9b59b6", fontcolor=white];
+
+    h2_out [label="Output:\n{Conv3x3: 0.50, ReLU: 0.25,\n BatchNorm: 0.25}",
+            fillcolor="#d2b4de"];
+
+    // Selection
+    select [label="Selection (Random or Selector)\nchosen = _select_choice(weights, selector?)",
+            fillcolor="#1abc9c", fontcolor=white];
+
+    result [label="Chosen: Conv3x3\n(50% probability)", shape=ellipse,
+            fillcolor="#2ecc71", fontcolor=white, penwidth=2];
+
+    // Flow
+    start -> h0;
+    context -> h0 [style=dashed, label="provides"];
+
+    h0 -> h0_out;
+    h0_out -> h1;
+
+    h1 -> h1_calc [style=invis];
+    h1 -> h1_norm;
+    h1_norm -> h1_out;
+
+    h1_out -> h2;
+    h2 -> h2_calc [style=invis];
+    h2 -> h2_norm;
+    h2_norm -> h2_out;
+
+    h2_out -> select;
+    select -> result;
+
+    // Labels
+    h0_label -> h0 [style=invis];
+    h1_label -> h1 [style=invis];
+    h2_label -> h2 [style=invis];
+
+    // Layout
+    {rank=same; start; context;}
+    {rank=same; h0_label; h0;}
+    {rank=same; h0_out;}
+    {rank=same; h1_label; h1; h1_calc;}
+    {rank=same; h1_norm;}
+    {rank=same; h1_out;}
+    {rank=same; h2_label; h2; h2_calc;}
+    {rank=same; h2_norm;}
+    {rank=same; h2_out;}
+    {rank=same; select;}
+    {rank=max; result;}
+}

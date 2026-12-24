@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use NASKit, please cite this software."
+title: "NASKit: A Modular Research Toolkit for Shape-Aware Macro Neural Architecture Search"
+authors:
+  - family-names: Shahawy
+    given-names: Mohamed
+version: 0.1.0
+date-released: 2026-05-14
+license: MIT
+repository-code: "https://github.com/ThunderStruct/NASKit"
+keywords:
+  - neural architecture search
+  - AutoML
+  - macro search space
+  - NASBench
+  - PyTorch

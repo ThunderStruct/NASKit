@@ -1,0 +1,75 @@
+// Multi-Task Supergraph Visualization
+// Compile with: neato -Tpdf 06_multitask_supergraph.dot -o 06_multitask_supergraph.pdf
+// Or: fdp -Tpdf 06_multitask_supergraph.dot -o 06_multitask_supergraph.pdf
+
+digraph MultitaskSupergraph {
+    rankdir=TB;
+    splines=true;
+    nodesep=1.0;
+    ranksep=1.0;
+
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // Legend
+    subgraph cluster_legend {
+        label="Legend";
+        style="rounded,dashed";
+        color="#2c3e50";
+
+        leg_shared [label="Shared Operations\n(Both Tasks)", fillcolor="#9b59b6", fontcolor=white, penwidth=3];
+        leg_t1 [label="Task 1 Exclusive\n(CIFAR-10)", fillcolor="#3498db", fontcolor=white, penwidth=3];
+        leg_t2 [label="Task 2 Exclusive\n(CIFAR-100)", fillcolor="#2ecc71", fontcolor=white, penwidth=3];
+
+        leg_shared -> leg_t1 [style=invis];
+        leg_t1 -> leg_t2 [style=invis];
+    }
+
+    // Supergraph nodes
+    IN0 [label="InputStem\nID=0\nin: (3,32,32)\nout: (32,32,32)",
+         fillcolor="#9b59b6", fontcolor=white, penwidth=4];
+
+    C1 [label="Conv3x3\nID=1\nin: (32,32,32)\nout: (64,30,30)",
+        fillcolor="#9b59b6", fontcolor=white, penwidth=4];
+
+    BN2 [label="BatchNorm\nID=2\nin: (64,30,30)\nout: (64,30,30)",
+         fillcolor="#9b59b6", fontcolor=white, penwidth=4];
+
+    MP3 [label="MaxPool\nID=3\nin: (64,30,30)\nout: (64,15,15)",
+         fillcolor="#9b59b6", fontcolor=white, penwidth=4];
+
+    C4 [label="Conv3x3\nID=4\nin: (64,15,15)\nout: (128,13,13)",
+        fillcolor="#3498db", fontcolor=white, penwidth=4];
+
+    RL5 [label="ReLU\nID=5\nin: (128,13,13)\nout: (128,13,13)",
+         fillcolor="#3498db", fontcolor=white, penwidth=4];
+
+    OUT_T1 [label="OutputStem\nID=6\nCIFAR-10\nin: (128,13,13)\nout: 10",
+            fillcolor="#3498db", fontcolor=white, penwidth=4];
+
+    OUT_T2 [label="OutputStem\nID=7\nCIFAR-100\nin: (64,15,15)\nout: 100",
+            fillcolor="#2ecc71", fontcolor=white, penwidth=4];
+
+    // Task 1 edges (solid blue)
+    IN0 -> C1 [label="T1", color="#3498db", penwidth=3];
+    C1 -> BN2 [label="T1", color="#3498db", penwidth=3];
+    BN2 -> MP3 [label="T1", color="#3498db", penwidth=3];
+    MP3 -> C4 [label="T1", color="#3498db", penwidth=3];
+    C4 -> RL5 [label="T1", color="#3498db", penwidth=3];
+    RL5 -> OUT_T1 [label="T1", color="#3498db", penwidth=3];
+
+    // Task 2 edges (dashed green)
+    IN0 -> C1 [label="T2", color="#2ecc71", penwidth=3, style=dashed];
+    C1 -> BN2 [label="T2", color="#2ecc71", penwidth=3, style=dashed];
+    BN2 -> MP3 [label="T2", color="#2ecc71", penwidth=3, style=dashed];
+    MP3 -> OUT_T2 [label="T2", color="#2ecc71", penwidth=3, style=dashed];
+
+    // Layout
+    {rank=same; IN0;}
+    {rank=same; C1;}
+    {rank=same; BN2;}
+    {rank=same; MP3;}
+    {rank=same; C4; OUT_T2;}
+    {rank=same; RL5;}
+    {rank=same; OUT_T1;}
+}

@@ -1,0 +1,104 @@
+// Network Lifecycle State Machine
+// Compile with: dot -Tpdf 11_state_machine.dot -o 11_state_machine.pdf
+
+digraph StateMachine {
+    rankdir=TB;
+    splines=true;
+    nodesep=1.0;
+    ranksep=1.2;
+
+    node [fontname="Helvetica", fontsize=10];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // States (rounded boxes)
+    init [label="Uncompiled", shape=box, style="rounded,filled", fillcolor="#95a5a6", fontcolor=white,
+          penwidth=2];
+
+    compiled [label="Compiled", shape=box, style="rounded,filled", fillcolor="#3498db", fontcolor=white,
+              penwidth=2];
+
+    activated [label="Task Activated", shape=box, style="rounded,filled", fillcolor="#9b59b6", fontcolor=white,
+               penwidth=2];
+
+    training [label="Training Mode", shape=box, style="rounded,filled", fillcolor="#f39c12", fontcolor=white,
+              penwidth=2];
+
+    evaluation [label="Evaluation Mode", shape=box, style="rounded,filled", fillcolor="#e67e22", fontcolor=white,
+                penwidth=2];
+
+    cached [label="Cached (Best)", shape=box, style="rounded,filled", fillcolor="#2ecc71", fontcolor=white,
+            penwidth=2];
+
+    // Start/End
+    start [label="", shape=circle, style=filled, fillcolor=black, width=0.3, fixedsize=true];
+    end [label="", shape=doublecircle, style=filled, fillcolor=black, width=0.3, fixedsize=true];
+
+    // Transitions
+    start -> init;
+
+    init -> compiled [label="compile(adj, ops, metadata)\nCreate graph, register modules\nversion += 1",
+                      fontsize=9];
+
+    compiled -> compiled [label="compile(adj2, ops2, metadata2)\nExtend supergraph (multi-task)",
+                          fontsize=9, color="#9b59b6"];
+
+    compiled -> activated [label="activate_task(id)\nSet active_task\nLoad (adj, nodes, preds)",
+                           fontsize=9];
+
+    activated -> training [label="model.train()\nEnable gradients\nDropout/BatchNorm train mode",
+                           fontsize=9];
+
+    activated -> evaluation [label="model.eval()\nDisable gradients\nDropout/BatchNorm eval mode",
+                              fontsize=9];
+
+    training -> evaluation [label="End epoch\nValidation phase", fontsize=9];
+    evaluation -> training [label="Next epoch\nTraining phase", fontsize=9];
+
+    training -> activated [label="activate_task(id2)\nSwitch active task", fontsize=9,
+                           color="#9b59b6", style=dashed];
+    evaluation -> activated [label="activate_task(id2)\nSwitch active task", fontsize=9,
+                             color="#9b59b6", style=dashed];
+
+    evaluation -> cached [label="candidate_selection()\nmodel becomes best", fontsize=9,
+                          color="#2ecc71"];
+
+    cached -> activated [label="Re-activate for inference\nor new task", fontsize=9, color="#2ecc71"];
+
+    cached -> end [label="NAS complete", fontsize=9];
+
+    // State descriptions (notes)
+    init_note [label="State: Uncompiled\n━━━━━━━━━━━━━━\n• Network.__init__() called\n• Empty nx.DiGraph\n• No operations\n• version = 0",
+               shape=note, fillcolor="#ecf0f1"];
+
+    compiled_note [label="State: Compiled\n━━━━━━━━━━━━━━\n• Operations instantiated\n• Graph structure built\n• task_map populated\n• Cannot forward() yet",
+                   shape=note, fillcolor="#ecf0f1"];
+
+    activated_note [label="State: Task Activated\n━━━━━━━━━━━━━━\n• active_task set\n• Subgraph selected\n• Ready for forward()\n• Parameters accessible",
+                    shape=note, fillcolor="#ecf0f1"];
+
+    training_note [label="State: Training\n━━━━━━━━━━━━━━\n• model.train() mode\n• Gradients enabled\n• BatchNorm/Dropout active\n• Loss.backward() allowed",
+                   shape=note, fillcolor="#ecf0f1"];
+
+    eval_note [label="State: Evaluation\n━━━━━━━━━━━━━━\n• model.eval() mode\n• torch.no_grad() context\n• BatchNorm/Dropout frozen\n• Inference only",
+               shape=note, fillcolor="#ecf0f1"];
+
+    cached_note [label="State: Cached\n━━━━━━━━━━━━━━\n• In optimizer._candidate_cache\n• Best performing model\n• Used for scoring comparisons\n• May be serialized",
+                 shape=note, fillcolor="#ecf0f1"];
+
+    // Attach notes
+    init -> init_note [style=invis];
+    compiled -> compiled_note [style=invis];
+    activated -> activated_note [style=invis];
+    training -> training_note [style=invis];
+    evaluation -> eval_note [style=invis];
+    cached -> cached_note [style=invis];
+
+    // Layout hints
+    {rank=min; start;}
+    {rank=same; init; init_note;}
+    {rank=same; compiled; compiled_note;}
+    {rank=same; activated; activated_note;}
+    {rank=same; training; training_note; evaluation; eval_note;}
+    {rank=same; cached; cached_note;}
+    {rank=max; end;}
+}

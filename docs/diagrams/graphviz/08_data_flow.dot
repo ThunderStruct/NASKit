@@ -1,0 +1,63 @@
+// Data Flow Diagram (DFD Level 1)
+// Compile with: dot -Tpdf 08_data_flow.dot -o 08_data_flow.pdf
+
+digraph DataFlow {
+    rankdir=TB;
+    splines=ortho;
+    nodesep=1.0;
+    ranksep=1.2;
+
+    node [fontname="Helvetica", fontsize=10];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // External entities
+    user [label="User", shape=box, style="rounded,filled", fillcolor="#34495e", fontcolor=white, penwidth=2];
+
+    // Processes (circles)
+    p1 [label="1\nSample\nArchitecture", shape=circle, style=filled, fillcolor="#3498db", fontcolor=white,
+        width=1.5, fixedsize=true];
+    p2 [label="2\nCompile\nModel", shape=circle, style=filled, fillcolor="#9b59b6", fontcolor=white,
+        width=1.5, fixedsize=true];
+    p3 [label="3\nTrain\nModel", shape=circle, style=filled, fillcolor="#f39c12", fontcolor=white,
+        width=1.5, fixedsize=true];
+    p4 [label="4\nScore\nCandidates", shape=circle, style=filled, fillcolor="#e67e22", fontcolor=white,
+        width=1.5, fixedsize=true];
+    p5 [label="5\nSelect\nBest", shape=circle, style=filled, fillcolor="#2ecc71", fontcolor=white,
+        width=1.5, fixedsize=true];
+
+    // Data stores (parallel lines)
+    ds1 [label="D1 | OptimizerMetrics\n(CSV results)", shape=record, style=filled, fillcolor="#ecf0f1"];
+    ds2 [label="D2 | ModelMetrics\n(per-candidate performance)", shape=record, style=filled, fillcolor="#ecf0f1"];
+    ds3 [label="D3 | Candidate Cache\n(top-N models)", shape=record, style=filled, fillcolor="#ecf0f1"];
+    ds4 [label="D4 | Training Logs\n(epoch histories)", shape=record, style=filled, fillcolor="#ecf0f1"];
+
+    // Data flows
+    user -> p1 [label="Task config\n(shapes, objectives)"];
+    p1 -> p2 [label="(adj_matrix, ops)"];
+    p2 -> p3 [label="Network instance"];
+    p3 -> p4 [label="Evaluation metrics"];
+    p4 -> p5 [label="Scalar scores"];
+    p5 -> user [label="Top model"];
+
+    // Process to data store
+    p1 -> ds1 [label="Architecture spec", dir=both];
+    p3 -> ds2 [label="Store metrics"];
+    p3 -> ds4 [label="Log training"];
+    p5 -> ds3 [label="Update cache"];
+    p5 -> ds1 [label="Save results"];
+
+    // Data store to process
+    ds3 -> p4 [label="Best candidate"];
+    ds2 -> p4 [label="Historical metrics"];
+
+    // Feedback loop
+    p5 -> p1 [label="Next iteration", style=dashed, color="#e74c3c"];
+
+    // Layout
+    {rank=same; user;}
+    {rank=same; p1;}
+    {rank=same; p2; ds1;}
+    {rank=same; p3; ds2;}
+    {rank=same; p4; ds3;}
+    {rank=same; p5; ds4;}
+}

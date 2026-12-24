@@ -1,0 +1,129 @@
+/* Custom CSS for NASKit documentation */
+
+/* Improve code block styling */
+.highlight {
+    border-radius: 4px;
+    margin: 1em 0;
+}
+
+/* Better spacing for API documentation */
+.py.class > dt {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+}
+
+.py.method > dt, .py.function > dt {
+    background-color: #f1f3f4;
+    border-left: 3px solid #2980B9;
+    padding-left: 12px;
+    margin: 8px 0;
+}
+
+/* Improve table styling */
+table.docutils {
+    border-collapse: collapse;
+    border-spacing: 0;
+    border: 1px solid #e1e4e5;
+    margin: 1em 0;
+}
+
+table.docutils th {
+    background-color: #f8f9fa;
+    color: #333;
+    border: 1px solid #e1e4e5;
+    padding: 8px 12px;
+}
+
+table.docutils td {
+    border: 1px solid #e1e4e5;
+    padding: 8px 12px;
+}
+
+/* Better admonition styling */
+.admonition {
+    margin: 1em 0;
+    padding: 12px;
+    border-radius: 4px;
+    border-left: 4px solid;
+}
+
+.admonition.note {
+    border-left-color: #17a2b8;
+    background-color: #d1ecf1;
+}
+
+.admonition.warning {
+    border-left-color: #ffc107;
+    background-color: #fff3cd;
+}
+
+.admonition.tip {
+    border-left-color: #28a745;
+    background-color: #d4edda;
+}
+
+/* Improve inline code */
+code.literal {
+    background-color: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 3px;
+    padding: 2px 4px;
+    font-size: 85%;
+}
+
+/* Header improvements */
+h1, h2, h3 {
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+}
+
+h1 {
+    border-bottom: 2px solid #2980B9;
+    padding-bottom: 0.3em;
+}
+
+/* Navigation improvements */
+.wy-menu-vertical a {
+    color: #333;
+}
+
+.wy-menu-vertical a:hover {
+    background-color: #e3f2fd;
+    color: #2980B9;
+}
+
+/* Logo area */
+.wy-side-nav-search {
+    background-color: #2980B9;
+}
+
+.wy-side-nav-search input[type=text] {
+    border-radius: 4px;
+}
+
+/* Content area improvements */
+.wy-nav-content {
+    max-width: 1200px;
+}
+
+/* Code block improvements */
+.highlight pre {
+    padding: 12px;
+    font-size: 0.9em;
+    line-height: 1.4;
+}
+
+/* Parameter list improvements */
+.field-list th {
+    background-color: #f8f9fa;
+    text-align: left;
+    padding: 6px 8px;
+    width: 120px;
+}
+
+.field-list td {
+    padding: 6px 8px;
+}

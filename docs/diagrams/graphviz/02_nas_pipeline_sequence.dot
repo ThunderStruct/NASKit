@@ -1,0 +1,161 @@
+// NAS Pipeline Sequence Diagram
+// Compile with: dot -Tpdf 02_nas_pipeline_sequence.dot -o 02_nas_pipeline_sequence.pdf
+
+digraph NASPipelineSequence {
+    // Global settings
+    rankdir=TB;
+    splines=ortho;
+    nodesep=0.6;
+    ranksep=0.8;
+
+    node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // ==========================================================================
+    // ACTORS (Swimlanes via subgraphs)
+    // ==========================================================================
+
+    subgraph cluster_user {
+        label="User";
+        style=filled;
+        color="#ecf0f1";
+
+        u1 [label="controller.run(task)", shape=ellipse, fillcolor="#3498db", fontcolor=white];
+        u_end [label="NAS Complete\nTop Model", shape=ellipse, fillcolor="#2ecc71", fontcolor=white];
+    }
+
+    subgraph cluster_controller {
+        label="NASController";
+        style=filled;
+        color="#fadbd8";
+
+        c1 [label="assign_task(task)", fillcolor="#e74c3c", fontcolor=white];
+        c2 [label="ask()\nHook.CANDIDATE_FILTER\nHook.POST_SAMPLE", fillcolor="#e74c3c", fontcolor=white];
+        c3 [label="optimize_candidates()\nHook.TRAINING_BUDGET", fillcolor="#e74c3c", fontcolor=white];
+        c4 [label="Hook.POST_CANDIDATE\ntell(candidates)", fillcolor="#e74c3c", fontcolor=white];
+        c5 [label="free_mem()\ncheck thresholds", fillcolor="#e74c3c", fontcolor=white];
+        c6 [label="save metrics\nHook.POST_SEARCH", fillcolor="#e74c3c", fontcolor=white];
+    }
+
+    subgraph cluster_optimizer {
+        label="Optimizer";
+        style=filled;
+        color="#d5f4e6";
+
+        o1 [label="get task shapes", fillcolor="#2ecc71", fontcolor=white];
+        o2 [label="sample(selector?)", fillcolor="#2ecc71", fontcolor=white];
+        o3 [label="check model exists\n(WL hash)", fillcolor="#2ecc71", fontcolor=white];
+        o4 [label="scoring_func()\nrank candidates", fillcolor="#2ecc71", fontcolor=white];
+        o5 [label="update best\ncandidate cache", fillcolor="#2ecc71", fontcolor=white];
+    }
+
+    subgraph cluster_searchspace {
+        label="SearchSpace";
+        style=filled;
+        color="#d6eaf8";
+
+        s1 [label="_generate_topology()", fillcolor="#3498db", fontcolor=white];
+        s2 [label="_assign_operations()\nDFS shape propagation\nHook.OPERATION_WEIGHTS", fillcolor="#3498db", fontcolor=white];
+        s3 [label="_select_choice()\nHook.SELECTOR", fillcolor="#3498db", fontcolor=white];
+        s4 [label="compile(architecture)", fillcolor="#3498db", fontcolor=white];
+    }
+
+    subgraph cluster_network {
+        label="Network";
+        style=filled;
+        color="#ebdef0";
+
+        n1 [label="compile(adj, ops)", fillcolor="#9b59b6", fontcolor=white];
+        n2 [label="activate_task(id)", fillcolor="#9b59b6", fontcolor=white];
+        n3 [label="forward(x)\nRecursive DFS", fillcolor="#9b59b6", fontcolor=white];
+    }
+
+    subgraph cluster_evaluator {
+        label="Evaluator";
+        style=filled;
+        color="#fdebd0";
+
+        e1 [label="optimize(model, task)", fillcolor="#f39c12", fontcolor=white];
+        e2 [label="Training Loop\n_train() batches", fillcolor="#f39c12", fontcolor=white];
+        e3 [label="Validation Loop\n_validate() batches", fillcolor="#f39c12", fontcolor=white];
+        e4 [label="_calculate_epoch_metrics()\nHook.POST_EPOCH\nHook.EARLY_STOP", fillcolor="#f39c12", fontcolor=white];
+        e5 [label="model.metrics.save()", fillcolor="#f39c12", fontcolor=white];
+    }
+
+    // ==========================================================================
+    // SEQUENCE FLOW
+    // ==========================================================================
+
+    // Initialization Phase
+    u1 -> c1 [label="1", color="#2c3e50", penwidth=2];
+    c1 -> o1 [label="2", color="#2ecc71"];
+    o1 -> c2 [label="3", color="#2ecc71", style=dashed];
+
+    // Sampling Phase
+    c2 -> o2 [label="4", color="#2ecc71"];
+    o2 -> s1 [label="5\nRandom DAG", color="#3498db"];
+    s1 -> s2 [label="6\nValid topology", color="#3498db"];
+    s2 -> s3 [label="7\nFor each node", color="#3498db"];
+    s3 -> s2 [label="8\nLoop", color="#3498db", style=dotted, constraint=false];
+    s2 -> s4 [label="9\n(adj, ops)", color="#3498db"];
+    s4 -> n1 [label="10", color="#9b59b6"];
+    n1 -> o3 [label="11\nmodel", color="#2ecc71"];
+    o3 -> c3 [label="12\n[Candidate]", color="#e74c3c"];
+
+    // Evaluation Phase
+    c3 -> e1 [label="13", color="#f39c12"];
+    e1 -> n2 [label="14", color="#9b59b6"];
+    n2 -> e2 [label="15\nReady", color="#f39c12"];
+    e2 -> n3 [label="16\nforward()", color="#9b59b6"];
+    n3 -> e2 [label="17\noutputs", color="#f39c12", style=dashed];
+    e2 -> e3 [label="18\nEpoch done", color="#f39c12"];
+    e3 -> n3 [label="19\nforward()", color="#9b59b6"];
+    n3 -> e3 [label="20\noutputs", color="#f39c12", style=dashed];
+    e3 -> e4 [label="21", color="#f39c12"];
+    e4 -> e5 [label="22", color="#f39c12"];
+    e5 -> c4 [label="23\nComplete", color="#e74c3c"];
+
+    // Selection Phase
+    c4 -> o4 [label="24\nadd_results()\ncandidate_selection()", color="#2ecc71"];
+    o4 -> o5 [label="25\nscores", color="#2ecc71"];
+    o5 -> c5 [label="26\nDone", color="#e74c3c"];
+
+    // Loop or Terminate
+    c5 -> c2 [label="27\nNext epoch", color="#e74c3c", style=dashed, constraint=false];
+    c5 -> c6 [label="28\nThreshold met", color="#2ecc71", penwidth=2];
+    c6 -> u_end [label="29", color="#2c3e50", penwidth=2];
+
+    // ==========================================================================
+    // PHASE LABELS (Annotations)
+    // ==========================================================================
+
+    phase1 [label="INITIALIZATION\nPHASE", shape=note, fillcolor="#d5d8dc", style=filled];
+    phase2 [label="SAMPLING\nPHASE", shape=note, fillcolor="#d5d8dc", style=filled];
+    phase3 [label="EVALUATION\nPHASE", shape=note, fillcolor="#d5d8dc", style=filled];
+    phase4 [label="SELECTION\nPHASE", shape=note, fillcolor="#d5d8dc", style=filled];
+    phase5 [label="LOOP/TERMINATE", shape=note, fillcolor="#d5d8dc", style=filled];
+
+    phase1 -> c1 [style=invis];
+    phase2 -> s1 [style=invis];
+    phase3 -> e1 [style=invis];
+    phase4 -> o4 [style=invis];
+    phase5 -> c5 [style=invis];
+
+    // ==========================================================================
+    // LAYOUT HINTS
+    // ==========================================================================
+
+    {rank=min; u1;}
+    {rank=same; phase1; c1; o1;}
+    {rank=same; phase2; c2; o2; s1;}
+    {rank=same; s2; s3;}
+    {rank=same; s4; n1;}
+    {rank=same; o3; c3;}
+    {rank=same; phase3; e1; n2;}
+    {rank=same; e2; n3;}
+    {rank=same; e3; e4;}
+    {rank=same; e5; c4;}
+    {rank=same; phase4; o4; o5;}
+    {rank=same; phase5; c5; c6;}
+    {rank=max; u_end;}
+}

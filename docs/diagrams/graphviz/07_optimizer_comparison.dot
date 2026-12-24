@@ -1,0 +1,144 @@
+// Optimizer Comparison
+// Compile with: dot -Tpdf 07_optimizer_comparison.dot -o 07_optimizer_comparison.pdf
+
+digraph OptimizerComparison {
+    rankdir=TB;
+    splines=ortho;
+    nodesep=1.2;
+    ranksep=1.0;
+
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // Title
+    title [label="NASKit Optimizer Comparison", shape=note,
+           fillcolor="#34495e", fontcolor=white, fontsize=14, penwidth=2];
+
+    // Random Search
+    subgraph cluster_random {
+        label="RandomSearch";
+        style="rounded,filled";
+        color="#d5f4e6";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        rs_desc [label="Simple random sampling\nNo selector guidance\nBaseline comparisons",
+                 fillcolor="#2ecc71", fontcolor=white];
+        rs_pop [label="Population: 1", fillcolor="#ecf0f1"];
+        rs_mem [label="Memory: Low", fillcolor="#ecf0f1"];
+        rs_best [label="Best For:\n• Small search spaces\n• Quick experiments\n• Baseline establishment",
+                 fillcolor="#a9dfbf"];
+    }
+
+    // Genetic Algorithms
+    subgraph cluster_ga {
+        label="GeneticAlgorithms";
+        style="rounded,filled";
+        color="#d6eaf8";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        ga_desc [label="Population-based evolution\nTournament selection\nCrossover + mutation via search space",
+                 fillcolor="#3498db", fontcolor=white];
+        ga_pop [label="Population: N (configurable)", fillcolor="#ecf0f1"];
+        ga_mem [label="Memory: Medium", fillcolor="#ecf0f1"];
+        ga_best [label="Best For:\n• Large search spaces\n• Parallelizable eval\n• Exploring neighborhoods",
+                 fillcolor="#aed6f1"];
+
+        ga_mutation [label="New Generation:\n1. Select parents (tournament)\n2. search_space.crossover(parents)\n3. search_space.mutate(child)\n4. Fittest parents + children survive",
+                     shape=note, fillcolor="#5dade2", fontcolor=white];
+    }
+
+    // Reinforcement Learning
+    subgraph cluster_rl {
+        label="ReinforcementLearning";
+        style="rounded,filled";
+        color="#fdebd0";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        rl_desc [label="Policy network guidance\nSelector-based sampling\nREINFORCE algorithm",
+                 fillcolor="#f39c12", fontcolor=white];
+        rl_pop [label="Population: 1", fillcolor="#ecf0f1"];
+        rl_mem [label="Memory: High\n(policy net + experience buffer)", fillcolor="#ecf0f1"];
+        rl_best [label="Best For:\n• Learning structure patterns\n• Reducing search time\n• Transfer learning",
+                 fillcolor="#f9e79f"];
+
+        rl_policy [label="Policy Update:\n1. _selector scores choices (LSTM)\n2. Score the last batch (rewards)\n3. REINFORCE gradient\n4. Entropy regularization",
+                   shape=note, fillcolor="#f5b041", fontcolor=white];
+    }
+
+    // Comparison table
+    subgraph cluster_table {
+        label="Key Characteristics";
+        style="rounded,filled";
+        color="#eaecee";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        table [label=<
+            <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="8">
+                <TR>
+                    <TD><B>Dimension</B></TD>
+                    <TD BGCOLOR="#d5f4e6"><B>RandomSearch</B></TD>
+                    <TD BGCOLOR="#d6eaf8"><B>GeneticAlgorithms</B></TD>
+                    <TD BGCOLOR="#fdebd0"><B>ReinforcementLearning</B></TD>
+                </TR>
+                <TR>
+                    <TD>Selector Used?</TD>
+                    <TD>❌ No</TD>
+                    <TD>❌ No</TD>
+                    <TD>✅ Yes (Policy Net)</TD>
+                </TR>
+                <TR>
+                    <TD>Parallelizable?</TD>
+                    <TD>✅ Yes (independent)</TD>
+                    <TD>✅ Yes (population)</TD>
+                    <TD>⚠️ Sequential learning</TD>
+                </TR>
+                <TR>
+                    <TD>Convergence</TD>
+                    <TD>Slow (uniform random)</TD>
+                    <TD>Medium (evolution)</TD>
+                    <TD>Fast (guided)</TD>
+                </TR>
+                <TR>
+                    <TD>GPU Memory</TD>
+                    <TD>1× model</TD>
+                    <TD>N× models</TD>
+                    <TD>1× model + policy</TD>
+                </TR>
+                <TR>
+                    <TD>Exploration</TD>
+                    <TD>High (uniform)</TD>
+                    <TD>Medium (crossover, mutations)</TD>
+                    <TD>Controlled (entropy)</TD>
+                </TR>
+                <TR>
+                    <TD>Hyperparameters</TD>
+                    <TD>None</TD>
+                    <TD>pop_size, tournament_size, crossover/mutation rates</TD>
+                    <TD>lr, baseline_decay, entropy</TD>
+                </TR>
+            </TABLE>
+        >, shape=plaintext];
+    }
+
+    // Connections
+    title -> rs_desc [style=invis];
+    title -> ga_desc [style=invis];
+    title -> rl_desc [style=invis];
+
+    rs_desc -> rs_pop -> rs_mem -> rs_best;
+    ga_desc -> ga_pop -> ga_mem -> ga_best -> ga_mutation;
+    rl_desc -> rl_pop -> rl_mem -> rl_best -> rl_policy;
+
+    // Layout
+    {rank=min; title;}
+    {rank=same; rs_desc; ga_desc; rl_desc;}
+    {rank=same; rs_pop; ga_pop; rl_pop;}
+    {rank=same; rs_mem; ga_mem; rl_mem;}
+    {rank=same; rs_best; ga_best; rl_best;}
+    {rank=same; ga_mutation; rl_policy;}
+    {rank=max; table;}
+}

@@ -1,0 +1,123 @@
+// NASBench-101 Integration Architecture
+// Compile with: dot -Tpdf 12_nasbench_integration.dot -o 12_nasbench_integration.pdf
+
+digraph NASBenchIntegration {
+    rankdir=TB;
+    splines=ortho;
+    nodesep=1.0;
+    ranksep=1.2;
+
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // NASKit Internal
+    subgraph cluster_naskit {
+        label="NASKit Framework";
+        style="rounded,filled";
+        color="#d6eaf8";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        naskit_user [label="User Code\ntask = VisionTask(...)\nsearch_space = NASBenchSearchSpace(...)",
+                     fillcolor="#ecf0f1"];
+
+        nasbench_ss [label="NASBenchSearchSpace\n(extends MacroSearchSpace)",
+                     fillcolor="#3498db", fontcolor=white, penwidth=2];
+
+        macro_ss [label="MacroSearchSpace\n(base class)",
+                  fillcolor="#5dade2", fontcolor=white];
+
+        constraints [label="NASBench Constraints:\n• num_vertices = 7 (fixed)\n• max_edges = 9\n• ops: {conv1x1, conv3x3, maxpool3x3}",
+                     shape=note, fillcolor="#aed6f1"];
+    }
+
+    // Adapter Layer
+    subgraph cluster_adapter {
+        label="Adapter Module";
+        style="rounded,filled";
+        color="#d5f4e6";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        adapter_mod [label="naskit.queryable_benchmarks.nasbench.adapter",
+                     fillcolor="#2ecc71", fontcolor=white, penwidth=2];
+
+        token_map [label="Operation Token Mapping:\nNASKit → NASBench-101\n━━━━━━━━━━━━━━━━━━━\nConv1x1 → 'conv1x1-bn-relu'\nConv3x3 → 'conv3x3-bn-relu'\nMaxPool → 'maxpool3x3'\nInputStem → 'input'\nOutputStem → 'output'",
+                   shape=note, fillcolor="#a9dfbf"];
+
+        func_tuple_to_spec [label="tuple_to_model_spec()\nConvert (adj, ops) → ModelSpec",
+                            fillcolor="#2ecc71", fontcolor=white];
+
+        func_is_compat [label="is_compatible_search_space()\nValidate search space config",
+                        fillcolor="#2ecc71", fontcolor=white];
+    }
+
+    // NASBench API
+    subgraph cluster_nasbenchapi {
+        label="NASBench-101 API (External)";
+        style="rounded,filled";
+        color="#fdebd0";
+        fontsize=12;
+        fontname="Helvetica-Bold";
+
+        nasbenchapi [label="nasbenchapi Library\n(pip install nasbenchapi)",
+                     fillcolor="#f39c12", fontcolor=white, penwidth=2];
+
+        modelspec [label="Arch101 / ModelSpec\n(NASBench spec format)",
+                   fillcolor="#f5b041", fontcolor=white];
+
+        benchmark_db [label="NASBench-101 Database\n423,624 trained models\nCIFAR-10 results",
+                      fillcolor="#f9e79f"];
+    }
+
+    // Evaluator
+    queryable_eval [label="QueryableBenchmarkEvaluator\n(skip training, query DB)",
+                    fillcolor="#e67e22", fontcolor=white, penwidth=2];
+
+    // Flow: Sampling
+    naskit_user -> nasbench_ss [label="initialize"];
+    nasbench_ss -> macro_ss [label="inherits from"];
+    nasbench_ss -> constraints [style=invis];
+
+    nasbench_ss -> adapter_mod [label="1. Sample architecture\n(adj_matrix, ops)"];
+
+    adapter_mod -> token_map [style=invis];
+    adapter_mod -> func_tuple_to_spec [label="2. Map operations\nto tokens"];
+
+    func_tuple_to_spec -> nasbenchapi [label="3. Create ModelSpec"];
+    nasbenchapi -> modelspec [label="instantiate"];
+
+    // Flow: Validation
+    nasbench_ss -> func_is_compat [label="Validate config", style=dashed];
+    func_is_compat -> nasbenchapi [style=dashed];
+
+    // Flow: Evaluation
+    modelspec -> queryable_eval [label="4. Query performance"];
+    queryable_eval -> benchmark_db [label="5. Lookup results"];
+    benchmark_db -> queryable_eval [label="6. Return metrics\n(train_acc, val_acc, time)"];
+
+    queryable_eval -> naskit_user [label="7. Metrics\n(no training needed)", color="#2ecc71", penwidth=2];
+
+    // Constraint enforcement details
+    enforce_detail [label="Constraint Enforcement:\n━━━━━━━━━━━━━━━━━━━\n1. _enforce_topology_constraints():\n   • Inherit base DAG validation\n   • Prune edges if > max_edges\n   • Ensure rooted tree\n\n2. _architecture_is_valid():\n   • Check edge count ≤ 9\n   • Validate via ModelSpec\n   • Catch NASBench exceptions",
+                    shape=note, fillcolor="#d5d8dc"];
+
+    nasbench_ss -> enforce_detail [style=invis];
+
+    // Benefits
+    benefits [label="Benefits:\n━━━━━━━━━━━━━━━━━━━\n✅ Zero training cost\n✅ Instant evaluation (DB lookup)\n✅ Reproducible results\n✅ Fair comparisons\n✅ 423K pre-evaluated architectures",
+              shape=note, fillcolor="#d5f4e6", penwidth=2];
+
+    queryable_eval -> benefits [style=invis];
+
+    // Layout
+    {rank=same; naskit_user;}
+    {rank=same; nasbench_ss; constraints;}
+    {rank=same; macro_ss;}
+    {rank=same; adapter_mod; token_map;}
+    {rank=same; func_tuple_to_spec; func_is_compat;}
+    {rank=same; nasbenchapi; enforce_detail;}
+    {rank=same; modelspec;}
+    {rank=same; queryable_eval; benefits;}
+    {rank=max; benchmark_db;}
+}

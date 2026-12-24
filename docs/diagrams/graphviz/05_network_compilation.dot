@@ -1,0 +1,111 @@
+// Network Compilation Process
+// Compile with: dot -Tpdf 05_network_compilation.dot -o 05_network_compilation.pdf
+
+digraph NetworkCompilation {
+    rankdir=LR;
+    splines=ortho;
+    nodesep=0.8;
+    ranksep=1.5;
+
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // Input
+    subgraph cluster_input {
+        label="INPUT: Architecture Specification";
+        style=filled;
+        color="#d6eaf8";
+
+        adj_matrix [label="Adjacency Matrix\n(numpy.ndarray)\n5×5 upper triangular",
+                    fillcolor="#3498db", fontcolor=white];
+        ops_list [label="Operations List\n(PartialWrappers)\n[InputStem, Conv3x3,\nMaxPool, ReLU,\nOutputStem]",
+                  fillcolor="#2ecc71", fontcolor=white];
+        task_meta [label="TaskMetadata\nid=1, version=1\nin_shape=(B,3,32,32)\nout_shape=(B,10)",
+                   fillcolor="#f39c12", fontcolor=white];
+    }
+
+    // Compilation phases
+    subgraph cluster_compile {
+        label="COMPILATION: network.compile(adj, ops, metadata)";
+        style=filled;
+        color="#ebdef0";
+
+        phase1 [label="Phase 1:\nOperation Instantiation", shape=note,
+                fillcolor="#9b59b6", fontcolor=white];
+
+        check_id [label="For each PartialWrapper:\nCheck if ID exists?",
+                  fillcolor="#d2b4de"];
+        compile_op [label="Compile new operation\nop()", fillcolor="#d2b4de"];
+        reuse_op [label="Reuse existing\noperation", fillcolor="#d2b4de"];
+        special_check [label="Is OutputStem?", shape=diamond, fillcolor="#f39c12", fontcolor=white];
+        reshape [label="Reshape OutputStem\npreserve weights", fillcolor="#d2b4de"];
+
+        phase2 [label="Phase 2:\nGraph Construction", shape=note,
+                fillcolor="#9b59b6", fontcolor=white];
+
+        add_modules [label="Register as nn.Modules\nself.add_module('op_N', op)",
+                     fillcolor="#d2b4de"];
+        add_nodes [label="Add to nx.DiGraph\nself.add_nodes_from(...)",
+                   fillcolor="#d2b4de"];
+        sync_edges [label="Synchronize edges\nwith adj_matrix", fillcolor="#d2b4de"];
+        compute_preds [label="Compute predecessors\nfor forward() DFS", fillcolor="#d2b4de"];
+        remove_isolates [label="Remove isolated nodes", fillcolor="#d2b4de"];
+
+        phase3 [label="Phase 3:\nTask Registration", shape=note,
+                fillcolor="#9b59b6", fontcolor=white];
+
+        store_task [label="task_map[id] =\n(adj, nodes, preds)", fillcolor="#d2b4de"];
+        update_ver [label="version += 1", fillcolor="#d2b4de"];
+    }
+
+    // Output
+    subgraph cluster_output {
+        label="OUTPUT: Compiled Network";
+        style=filled;
+        color="#fdebd0";
+
+        network_obj [label="Network Instance\n(nn.Module + nx.DiGraph)",
+                     fillcolor="#e67e22", fontcolor=white, penwidth=2];
+
+        props [label="Properties:\n• nodes (BaseOperation)\n• edges (connectivity)\n• task_map (subgraphs)\n• parameters (trainable)",
+               fillcolor="#f5cba7"];
+
+        ready [label="Ready for:\nmodel.activate_task(1)\nmodel.cuda()\nmodel.forward(x)",
+               fillcolor="#2ecc71", fontcolor=white, penwidth=2];
+    }
+
+    // Flow
+    adj_matrix -> check_id;
+    ops_list -> check_id;
+    task_meta -> check_id;
+
+    check_id -> compile_op [label="No"];
+    check_id -> special_check [label="Yes"];
+    compile_op -> add_modules;
+    special_check -> reshape [label="Yes"];
+    special_check -> reuse_op [label="No"];
+    reshape -> add_modules;
+    reuse_op -> add_modules;
+
+    add_modules -> add_nodes;
+    add_nodes -> sync_edges;
+    sync_edges -> compute_preds;
+    compute_preds -> remove_isolates;
+
+    remove_isolates -> store_task;
+    store_task -> update_ver;
+
+    update_ver -> network_obj;
+    network_obj -> props;
+    props -> ready;
+
+    {rank=same; adj_matrix; ops_list; task_meta;}
+    {rank=same; phase1; check_id;}
+    {rank=same; compile_op; special_check; reuse_op;}
+    {rank=same; phase2; add_modules;}
+    {rank=same; add_nodes; sync_edges;}
+    {rank=same; compute_preds; remove_isolates;}
+    {rank=same; phase3; store_task;}
+    {rank=same; network_obj;}
+    {rank=max; props; ready;}
+}

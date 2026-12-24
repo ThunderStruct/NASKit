@@ -1,0 +1,194 @@
+// Class Hierarchy & Composition Diagram
+// Compile with: dot -Tpdf 04_class_hierarchy.dot -o 04_class_hierarchy.pdf
+
+digraph ClassHierarchy {
+    // Global settings
+    rankdir=TB;
+    splines=ortho;
+    nodesep=1.0;
+    ranksep=1.2;
+
+    node [fontname="Helvetica", fontsize=10, shape=record];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // ==========================================================================
+    // ABSTRACT BASE CLASSES
+    // ==========================================================================
+
+    BaseSearchSpace [label="{BaseSearchSpace\n«abstract»|+ num_vertices : int\l+ operations : set\l+ encoding : str\l|+ sample()* : (adj, ops)\l+ mutate()* : (adj, ops)\l+ compile()* : Network\l+ register_operation_weight_hook()\l# _select_choice()\l}",
+                     style=filled, fillcolor="#d6eaf8", penwidth=2];
+
+    BaseOptimizer [label="{BaseOptimizer\n«abstract»|# _current_task : BaseTask\l# _best_candidate : Network\l# metrics : OptimizerMetrics\l|+ sample()* : [Network]\l+ ask() : [Candidate]\l+ tell(candidates)\l+ reject(candidates)\l+ assign_task(task)\l+ candidate_selection()\l+ add_results()\l# _candidate_scoring()\l}",
+                   style=filled, fillcolor="#d5f4e6", penwidth=2];
+
+    BaseEvaluator [label="{BaseEvaluator\n«abstract»|# device : torch.device\l# save_training_logs : bool\l# verbose : bool\l|+ optimize()*\l}",
+                   style=filled, fillcolor="#fdebd0", penwidth=2];
+
+    BaseOperation [label="{BaseOperation\n«abstract»|# id : int\l# in_shape : tuple\l# out_shape : tuple\l+ OPERATION_TYPE\l+ HYPERPARAMS\l|+ forward()*\l+ get_all_partials()\l+ op_name : str\l+ metadata\l}",
+                   style=filled, fillcolor="#d1f2eb", penwidth=2];
+
+    BaseTask [label="{BaseTask\n«abstract»|# id : int\l# version : int\l# search_space : BaseSearchSpace\l# objective : BaseObjective\l|+ loaders()* : (train, val)\l+ metadata\l+ save()\l}",
+              style=filled, fillcolor="#fbeee6", penwidth=2];
+
+    BaseObjective [label="{BaseObjective\n«abstract»|# _objs : dict\l|+ add_criterion()\l+ min_threshold_met()\l+ target_threshold_met()\l+ score_weights\l}",
+                   style=filled, fillcolor="#eaecee", penwidth=2];
+
+    // ==========================================================================
+    // SEARCH SPACE IMPLEMENTATIONS
+    // ==========================================================================
+
+    MacroSearchSpace [label="{MacroSearchSpace|+ _generate_topology()\l+ _assign_operations()\l+ _enforce_topology_constraints()\l+ sample()\l+ mutate()\l+ crossover()\l+ compile()\l}",
+                      style=filled, fillcolor="#aed6f1"];
+
+    NASBenchSearchSpace [label="{NASBenchSearchSpace|+ max_edges : int\l|+ _op_token()\l+ _enforce_topology_constraints()\l+ _architecture_is_valid()\l}",
+                         style=filled, fillcolor="#aed6f1"];
+
+    CellSearchSpace [label="{CellSearchSpace|+ num_cells : int\l+ nodes_per_cell : int\l+ reduction_cell_indices : list\l|+ _generate_topology()\l+ _assign_operations()\l+ _stack_cells()\l+ sample()\l+ mutate()\l+ crossover()\l+ compile()\l}",
+                     style=filled, fillcolor="#aed6f1"];
+
+    // ==========================================================================
+    // OPTIMIZER IMPLEMENTATIONS
+    // ==========================================================================
+
+    RandomSearch [label="{RandomSearch|+ sample() : [Network]\l}",
+                  style=filled, fillcolor="#a9dfbf"];
+
+    GeneticAlgorithms [label="{GeneticAlgorithms|+ population_size : int\l+ tournament_size : int\l+ crossover_rate : float\l+ mutation_rate : float\l|+ sample() : [Network]\l+ candidate_selection()\l- __select_parent()\l- __breed_architecture()\l- __create_generation()\l}",
+                       style=filled, fillcolor="#a9dfbf"];
+
+    ReinforcementLearning [label="{ReinforcementLearning|+ policy_net : PolicyNetwork\l+ experience_buffer : deque\l+ baseline : float\l|+ sample() : [Network]\l+ _selector()\l+ _update_policy()\l+ candidate_selection()\l}",
+                           style=filled, fillcolor="#a9dfbf"];
+
+    PolicyNetwork [label="{PolicyNetwork\n«nn.Module»|+ forward()\l}",
+                   style=filled, fillcolor="#7fb3d5"];
+
+    // ==========================================================================
+    // EVALUATOR IMPLEMENTATIONS
+    // ==========================================================================
+
+    ImageClassificationEvaluator [label="{ImageClassificationEvaluator|+ optimize(model, task)\l+ evaluate(model, task)\l# _train()\l# _validate()\l# _calculate_batch_metrics()\l# _calculate_epoch_metrics()\l}",
+                                   style=filled, fillcolor="#f9e79f"];
+
+    ZeroCostEvaluator [label="{ZeroCostEvaluator|+ proxies : dict\l|+ optimize(model, task)\l}",
+                       style=filled, fillcolor="#f9e79f"];
+
+    QueryableBenchmarkEvaluator [label="{QueryableBenchmarkEvaluator|+ optimize(model, task)\l}",
+                                  style=filled, fillcolor="#f9e79f"];
+
+    // ==========================================================================
+    // OPERATION IMPLEMENTATIONS
+    // ==========================================================================
+
+    SpatialOps [label="{SpatialOps|Conv2d\lIdentity\lSeparableConv\l}",
+                style=filled, fillcolor="#a3e4d7"];
+
+    ReductionOps [label="{ReductionOps|MaxPool2d\lAvgPool2d\lStridedConv\l}",
+                  style=filled, fillcolor="#a3e4d7"];
+
+    CompositeOps [label="{CompositeOps|ConvBnReLU\lInceptionBlock\lResidualBlock\l}",
+                  style=filled, fillcolor="#a3e4d7"];
+
+    RoleSpecificOps [label="{RoleSpecificOps|InputStem\lOutputStem\l}",
+                     style=filled, fillcolor="#a3e4d7"];
+
+    // ==========================================================================
+    // TASK IMPLEMENTATIONS
+    // ==========================================================================
+
+    VisionTask [label="{VisionTask|+ datasource : VisionDataSource\l+ nas_epochs : int\l+ candidate_epochs : int\l+ learning_rate : float\l|+ loaders()\l+ shapes\l}",
+                style=filled, fillcolor="#f5cba7"];
+
+    AudioTask [label="{AudioTask|+ loaders()\l}",
+               style=filled, fillcolor="#f5cba7"];
+
+    TextTask [label="{TextTask|+ loaders()\l}",
+              style=filled, fillcolor="#f5cba7"];
+
+    // ==========================================================================
+    // OBJECTIVE IMPLEMENTATIONS
+    // ==========================================================================
+
+    ICObjective [label="{ICObjective|+ _DEFAULTS : dict\l+ Metric : enum\l}",
+                 style=filled, fillcolor="#d5d8dc"];
+
+    // ==========================================================================
+    // CORE COMPONENTS
+    // ==========================================================================
+
+    Network [label="{Network\n«nn.Module + nx.DiGraph»|+ id : int\l+ version : int\l+ task_map : dict\l+ metrics : ModelMetrics\l|+ compile(adj, ops, metadata)\l+ activate_task(id)\l+ forward(x)\l+ parameters()\l+ cuda() / cpu()\l+ wl_hash : str\l+ adj_matrix\l+ total_params : int\l+ serialize()\l}",
+             style=filled, fillcolor="#d2b4de", penwidth=2];
+
+    NASController [label="{NASController|# optimizer : BaseOptimizer\l# evaluator : BaseEvaluator\l# sys_metrics : SystemMetrics\l# hooks : PipelineHooks\l|+ run(task)\l+ register_hook()\l+ remove_hook()\l+ sample_candidates()\l+ optimize_candidates()\l+ free_mem()\l}",
+                   style=filled, fillcolor="#f1948a", penwidth=2];
+
+    PartialWrapper [label="{PartialWrapper\n«functools.partial»|+ func\l+ args\l+ keywords\l|+ intersect_equals()\l+ __eq__()\l+ __hash__()\l}",
+                    style=filled, fillcolor="#aab7b8", penwidth=2];
+
+    // ==========================================================================
+    // INHERITANCE RELATIONSHIPS (Solid arrows)
+    // ==========================================================================
+
+    // SearchSpace hierarchy
+    BaseSearchSpace -> MacroSearchSpace [dir=back, arrowhead=empty, penwidth=1.5, color="#3498db"];
+    MacroSearchSpace -> NASBenchSearchSpace [dir=back, arrowhead=empty, penwidth=1.5, color="#3498db"];
+    BaseSearchSpace -> CellSearchSpace [dir=back, arrowhead=empty, penwidth=1.5, color="#3498db"];
+
+    // Optimizer hierarchy
+    BaseOptimizer -> RandomSearch [dir=back, arrowhead=empty, penwidth=1.5, color="#2ecc71"];
+    BaseOptimizer -> GeneticAlgorithms [dir=back, arrowhead=empty, penwidth=1.5, color="#2ecc71"];
+    BaseOptimizer -> ReinforcementLearning [dir=back, arrowhead=empty, penwidth=1.5, color="#2ecc71"];
+
+    // Evaluator hierarchy
+    BaseEvaluator -> ImageClassificationEvaluator [dir=back, arrowhead=empty, penwidth=1.5, color="#f39c12"];
+    BaseEvaluator -> QueryableBenchmarkEvaluator [dir=back, arrowhead=empty, penwidth=1.5, color="#f39c12"];
+    BaseEvaluator -> ZeroCostEvaluator [dir=back, arrowhead=empty, penwidth=1.5, color="#f39c12"];
+
+    // Operation hierarchy
+    BaseOperation -> SpatialOps [dir=back, arrowhead=empty, penwidth=1.5, color="#1abc9c"];
+    BaseOperation -> ReductionOps [dir=back, arrowhead=empty, penwidth=1.5, color="#1abc9c"];
+    BaseOperation -> CompositeOps [dir=back, arrowhead=empty, penwidth=1.5, color="#1abc9c"];
+    BaseOperation -> RoleSpecificOps [dir=back, arrowhead=empty, penwidth=1.5, color="#1abc9c"];
+
+    // Task hierarchy
+    BaseTask -> VisionTask [dir=back, arrowhead=empty, penwidth=1.5, color="#e67e22"];
+    BaseTask -> AudioTask [dir=back, arrowhead=empty, penwidth=1.5, color="#e67e22"];
+    BaseTask -> TextTask [dir=back, arrowhead=empty, penwidth=1.5, color="#e67e22"];
+
+    // Objective hierarchy
+    BaseObjective -> ICObjective [dir=back, arrowhead=empty, penwidth=1.5, color="#95a5a6"];
+
+    // ==========================================================================
+    // COMPOSITION RELATIONSHIPS (Diamond arrows)
+    // ==========================================================================
+
+    NASController -> BaseOptimizer [arrowhead=odiamond, color="#2ecc71"];
+    NASController -> BaseEvaluator [arrowhead=odiamond, color="#f39c12"];
+
+    BaseTask -> BaseSearchSpace [arrowhead=diamond, color="#3498db"];
+    BaseTask -> BaseObjective [arrowhead=diamond, color="#95a5a6"];
+
+    BaseSearchSpace -> PartialWrapper [arrowhead=diamond, color="#34495e", label="operations"];
+    Network -> BaseOperation [arrowhead=diamond, color="#1abc9c", label="nodes"];
+
+    ReinforcementLearning -> PolicyNetwork [arrowhead=diamond, color="#7fb3d5"];
+
+    // ==========================================================================
+    // DEPENDENCY RELATIONSHIPS (Dashed arrows)
+    // ==========================================================================
+
+    MacroSearchSpace -> Network [style=dashed, arrowhead=open, label="creates"];
+    BaseEvaluator -> Network [style=dashed, arrowhead=open, label="trains"];
+
+    // ==========================================================================
+    // LAYOUT HINTS
+    // ==========================================================================
+
+    {rank=min; BaseSearchSpace; BaseOptimizer; BaseEvaluator;}
+    {rank=same; BaseOperation; BaseTask; BaseObjective;}
+    {rank=same; MacroSearchSpace; RandomSearch; ImageClassificationEvaluator;}
+    {rank=same; NASBenchSearchSpace; CellSearchSpace; GeneticAlgorithms; ReinforcementLearning;}
+    {rank=same; SpatialOps; ReductionOps; CompositeOps; RoleSpecificOps;}
+    {rank=same; VisionTask; AudioTask; TextTask;}
+    {rank=same; Network; NASController; PartialWrapper;}
+    {rank=max; PolicyNetwork; ICObjective; QueryableBenchmarkEvaluator;}
+}

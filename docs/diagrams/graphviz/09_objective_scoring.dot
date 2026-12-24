@@ -1,0 +1,82 @@
+// Objective Scoring Mechanism
+// Compile with: dot -Tpdf 09_objective_scoring.dot -o 09_objective_scoring.pdf
+
+digraph ObjectiveScoring {
+    rankdir=TB;
+    splines=ortho;
+    nodesep=0.8;
+    ranksep=0.9;
+
+    node [fontname="Helvetica", fontsize=10, shape=box, style="rounded,filled"];
+    edge [fontname="Helvetica", fontsize=9];
+
+    // Input
+    start [label="Input: List of Models\n[model_new, model_best]", shape=ellipse,
+           fillcolor="#3498db", fontcolor=white, penwidth=2];
+
+    // Process steps
+    s1 [label="1. Extract Model Metrics\nmodel.metrics.aggregate(task_id, epoch=-1)",
+        fillcolor="#ecf0f1"];
+
+    s2 [label="2. Filter by Objective Keys\nmetrics = {k: v for k in objective.score_weights}",
+        fillcolor="#ecf0f1"];
+
+    example1 [label="Example:\nmodel_new = {val_avg_acc: 0.85, train_loss: 0.42}\nmodel_best = {val_avg_acc: 0.82, train_loss: 0.38}",
+              shape=note, fillcolor="#d5d8dc"];
+
+    s3 [label="3. Normalize Each Metric\nmetric[k] = value / max(all_models[k])",
+        fillcolor="#ecf0f1"];
+
+    example2 [label="Example:\nmax(val_avg_acc) = 0.85\nmax(train_loss) = 0.42\n\nmodel_new:\n  val_avg_acc: 0.85/0.85 = 1.00\n  train_loss: 0.42/0.42 = 1.00\nmodel_best:\n  val_avg_acc: 0.82/0.85 = 0.96\n  train_loss: 0.38/0.42 = 0.90",
+              shape=note, fillcolor="#d5d8dc"];
+
+    s4 [label="4. Apply Polarity\nIf minimization: weight *= -1",
+        fillcolor="#ecf0f1"];
+
+    example3 [label="Example:\nobjective.score_weights = {\n  val_avg_acc: 0.7 (polarity: +1, max)\n  train_loss: 0.3 (polarity: -1, min)\n}\n\nAfter polarity:\n  val_avg_acc: +0.7\n  train_loss: -0.3",
+              shape=note, fillcolor="#d5d8dc"];
+
+    s5 [label="5. Apply Weights\nmetric[k] *= score_weights[k]",
+        fillcolor="#ecf0f1"];
+
+    example4 [label="Example:\nmodel_new:\n  val_avg_acc: 1.00 × 0.7 = 0.70\n  train_loss: 1.00 × -0.3 = -0.30\nmodel_best:\n  val_avg_acc: 0.96 × 0.7 = 0.67\n  train_loss: 0.90 × -0.3 = -0.27",
+              shape=note, fillcolor="#d5d8dc"];
+
+    s6 [label="6. Sum to Scalar Score\nscore = sum(metric.values())",
+        fillcolor="#ecf0f1"];
+
+    example5 [label="Example:\nmodel_new: 0.70 + (-0.30) = 0.40\nmodel_best: 0.67 + (-0.27) = 0.40\n\n(Tie! Both equal)",
+              shape=note, fillcolor="#d5d8dc"];
+
+    // Output
+    end [label="Output: Scalar Scores\n[0.40, 0.40]", shape=ellipse,
+         fillcolor="#2ecc71", fontcolor=white, penwidth=2];
+
+    // Additional info
+    usage [label="Used For:\n• Ranking candidates\n• Selecting best model\n• RL policy rewards",
+           shape=box, style="rounded,filled,dashed", fillcolor="#f39c12", fontcolor=white];
+
+    // Flow
+    start -> s1;
+    s1 -> s2;
+    s2 -> s3;
+    s3 -> s4;
+    s4 -> s5;
+    s5 -> s6;
+    s6 -> end;
+    end -> usage [style=dashed];
+
+    // Examples alongside
+    s1 -> example1 [style=invis];
+    s3 -> example2 [style=invis];
+    s4 -> example3 [style=invis];
+    s5 -> example4 [style=invis];
+    s6 -> example5 [style=invis];
+
+    // Layout
+    {rank=same; s1; example1;}
+    {rank=same; s3; example2;}
+    {rank=same; s4; example3;}
+    {rank=same; s5; example4;}
+    {rank=same; s6; example5;}
+}
