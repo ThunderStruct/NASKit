@@ -16,14 +16,30 @@ class BaseObjective(abc.ABC):
                       polarity=None, score_weight=None,
                       thresholds_enabled=None,
                       min_threshold=None, target_threshold=None):
+        """
+        Adds a criterion to optimize for.
+
+        Args:
+            metric (:obj:`Enum` or :obj:`str`): one of the objective's \
+            predefined metrics, or the key of any other metric recorded by \
+            the evaluator (e.g. a custom zero-cost proxy)
+        """
 
         cls = self.__class__
-        assert metric in cls._DEFAULTS, (
+        assert metric in cls._DEFAULTS or isinstance(metric, str), (
             'An invalid `metric` was provided. Please make sure that the '
             'passed metric exists in the `_DEFAULTS` dict.'
         )
 
-        defaults = cls._DEFAULTS[metric]
+        # custom metrics are maximized by default
+        defaults = cls._DEFAULTS.get(metric, {
+            'key': metric,
+            'polarity': 1,
+            'weight': 1.0,
+            'thresholds_enabled': False,
+            'min_threshold': -float('inf'),
+            'target_threshold': float('inf')
+        })
 
         key = defaults['key']
 
@@ -78,11 +94,11 @@ class BaseObjective(abc.ABC):
 
             if criterion['polarity'] < 0:
                 # minimization problem
-                if agg_metrics[key] < criterion['min_threshold']:
+                if agg_metrics[key] > criterion['min_threshold']:
                     return False
             else:
                 # maximization problem
-                if agg_metrics[key] > criterion['min_threshold']:
+                if agg_metrics[key] < criterion['min_threshold']:
                     return False
 
         return True
@@ -118,11 +134,11 @@ class BaseObjective(abc.ABC):
 
             if criterion['polarity'] < 0:
                 # minimization problem
-                if agg_metrics[key] < criterion['target_threshold']:
+                if agg_metrics[key] > criterion['target_threshold']:
                     return False
             else:
                 # maximization problem
-                if agg_metrics[key] > criterion['target_threshold']:
+                if agg_metrics[key] < criterion['target_threshold']:
                     return False
 
         return any_assessed
@@ -165,5 +181,4 @@ class BaseObjective(abc.ABC):
 
     def __hash__(self):
         return hash(self.metadata_list)
-
 

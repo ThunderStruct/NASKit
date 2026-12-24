@@ -1,11 +1,23 @@
 import numpy as np
+
+
 class AdaptiveCutoffThreshold:
     def __init__(self, patience=2, beta=0.01):
         self.patience = patience
+        self.beta = beta
+
+        self.reset()
+
+
+    def reset(self):
+        """
+        Called before each candidate is trained. The same callback is used for
+        all candidates, so without this, the first one to stop early would
+        stop all the ones that follow
+        """
         self.counter = 0
         self.best_score = None
         self.early_stop = False
-        self.beta = beta
 
 
     def __call__(self, metrics, num_classes, *args, **kwargs):

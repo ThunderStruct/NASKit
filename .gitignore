@@ -81,6 +81,12 @@ target/
 # Jupyter Notebook
 .ipynb_checkpoints
 
+# VSCode
+.vscode/
+
+# Git
+.github/
+
 # IPython
 profile_default/
 ipython_config.py
@@ -169,12 +175,14 @@ backup/
 
 # downloads and cached content
 cache/
+naskit/cache/
+data/
 
 # generated results
 results/
+naskit/results/
 
 # personal notes
-*.tex
 *.docx
 
 # queryable benchmarks (NASBench, etc.)
@@ -185,3 +193,24 @@ experiments/naskit_meta_evaluations
 
 # Temporarily ignore documentation
 ./DOCUMENTATION.md
+
+# Local staging / notes
+local_staging/
+*.ipynb_checkpoints/
+
+
+# local copy of NASLib, used only for comparisons
+/NASLib/
+
+# LaTeX build outputs
+experiments/paper/*.aux
+experiments/paper/*.bbl
+experiments/paper/*.blg
+experiments/paper/*.fdb_latexmk
+experiments/paper/*.fls
+experiments/paper/*.log
+experiments/paper/*.out
+experiments/paper/*.pdf
+
+# Unit tests
+tests/

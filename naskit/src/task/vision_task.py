@@ -14,7 +14,7 @@ class VisionTask(BaseTask):
 
     def __init__(self, id, version, name, datasource, search_space,
                  train_batch_size=128, val_batch_size=128,
-                 nas_epochs=10, candidate_epochs=10, callbacks=[],
+                 nas_epochs=10, candidate_epochs=10, callbacks=None,
                  learning_rate=0.001, finetune_lr=0.0003, scoring_func=None,
                  importance_weight=1.0, objective=None):
         """
@@ -31,9 +31,9 @@ class VisionTask(BaseTask):
             'type `VisionDataSource`'
         )
 
-        assert datasource.train_data is not None, (
-            'Dataset was not loaded. Please load the Data prior to '
-            'initializing the task object'
+        assert datasource.in_shape is not None, (
+            'The data source does not define an input shape. Please load the '
+            'data prior to initializing the task object'
         )
 
         # defaults
@@ -60,11 +60,11 @@ class VisionTask(BaseTask):
         self.val_batch_size = val_batch_size
         self.nas_epochs = nas_epochs
         self.candidate_epochs = candidate_epochs
-        self.callbacks = callbacks
+        self.callbacks = [] if callbacks is None else list(callbacks)
         self.learning_rate = learning_rate
 
-        self.classes = self.datasource.val_data.classes
-        self.num_classes = len(self.classes)
+        self.classes = self.datasource.classes
+        self.num_classes = self.datasource.num_classes
 
 
 
@@ -118,12 +118,18 @@ class VisionTask(BaseTask):
 
 
     def loaders(self):
+        if self.datasource.train_data is None \
+        or self.datasource.val_data is None:
+            return None, None
+
         train_loader = DataLoader(self.datasource.train_data,
                                   batch_size=self.train_batch_size,
-                                  shuffle=True)
+                                  shuffle=True,
+                                  num_workers=self.datasource.num_workers)
         val_loader = DataLoader(self.datasource.val_data,
                                 batch_size=self.val_batch_size,
-                                shuffle=False)
+                                shuffle=False,
+                                num_workers=self.datasource.num_workers)
 
         return train_loader, val_loader
 
@@ -196,18 +202,8 @@ class VisionTask(BaseTask):
                       (int:batch_size, int:num_classes)` )
         """
 
-        def get_spatial_dimensions():
-            # [Deprecated]: transforms are now applied during initialization
-            # if hasattr(self, 'transforms') and self.transforms is not None:
-            #     for t in self.transforms.transforms:
-            #         if isinstance(t, transforms.Resize):
-            #             return (self.channels, *t.size)
-
-            # self.train_data is a list of tuples (tensor, label int)
-            return self.datasource.train_data[0][0].size()
-
         return (
-            (self.train_batch_size, *(get_spatial_dimensions())),
+            (self.train_batch_size, *(self.datasource.in_shape)),
             (self.train_batch_size, self.num_classes)
          )
 
@@ -258,6 +254,3 @@ class VisionTask(BaseTask):
             return False
 
         return self.metadata == other.metadata
-
-
-

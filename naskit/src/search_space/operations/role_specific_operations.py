@@ -1,4 +1,6 @@
+from ...utilities.functional.flops_estimation import calculate_conv_flops
 from ...utilities.functional.flops_estimation import calculate_linear_flops
+from ...utilities.functional.flops_estimation import calculate_norm_flops
 import json
 from functools import partial
 import torch
@@ -274,6 +276,92 @@ class OutputStem(AbstractRoleSpecificOperation):
     def metadata(self):
         return OperationMetadata(op=type(self).__name__,
                                  id=self.id)
+
+
+class CellStem(AbstractRoleSpecificOperation):
+    """
+    Sequence of operations used at the inputs of every cell
+    (see :class:`~CellSearchSpace`)
+
+    The same cell is repeated throughout the network, but the output of the
+    cells before it could be of any shape. This projects them to the shape that
+    the cell expects: a 1x1 convolution sets the number of channels, and the
+    resolution is only interpolated if it is different.
+    """
+
+    OPERATION_TYPE = OperationType.ROLE_SPECIFIC_OP
+
+    def __init__(self, in_shape, out_shape, **kwargs):
+        super(CellStem, self).__init__(in_shape, out_shape, **kwargs)
+
+        self.conv = nn.Conv2d(in_shape[1], out_shape[1], kernel_size=1)
+        self.bn = nn.BatchNorm2d(out_shape[1])
+        self.relu = nn.ReLU()
+
+    def forward(self, x):
+        """
+        Perform a forward pass through the operation
+
+        Args:
+            x (:class:`torch.Tensor`): the operation's input data
+
+        Returns:
+            :class:`torch.Tensor`: the operation's output data
+        """
+
+        if x.shape[2:] != self.out_shape[2:]:
+            x = F.interpolate(x, size=self.out_shape[2:],
+                              mode='bilinear', align_corners=False)
+
+        x = self.conv(x)
+        x = self.bn(x)
+        x = self.relu(x)
+
+        return x
+
+    @property
+    def flops(self):
+        """
+        Calculates the FLOPs used for this operation
+
+        Returns:
+            :obj:`float`: the operation's FLOPs
+        """
+
+        resized_shape = (*self.in_shape[:2], *self.out_shape[2:])
+        i_flops = 0
+        if self.in_shape[2:] != self.out_shape[2:]:
+            # as per torchprofile's implementation for bilinear interpolation
+            # the flops_per_element is ~= 4
+            i_flops = calculate_pool_flops(out_shape=resized_shape,
+                                           flops_per_element=4)
+
+        c_flops = calculate_conv_flops(in_shape=resized_shape,
+                                       out_shape=self.out_shape,
+                                       kernel_size=1)
+        bn_flops = calculate_norm_flops(in_shape=self.out_shape)
+
+        return i_flops + c_flops + bn_flops
+
+    @staticmethod
+    def get_partials(in_shape, cell_shape):
+        """
+        Gets partial functions with all valid hyperparameter combinations
+        given the input shape.
+
+        Args:
+            in_shape (:class:`torch.Tensor`) the 4-dim shape of the input \
+            feature map (NxCxHxW)
+            cell_shape (:class:`torch.Tensor`) the 4-dim shape that the cell \
+            expects (NxCxHxW)
+        Returns:
+            list: a 1-element list of partial functions with initialized valid \
+            hyperparameters (in the form of a list to conform with primitives)
+        """
+
+        return [PartialWrapper(CellStem,
+                               in_shape=in_shape,
+                               out_shape=cell_shape)]
 
 
 class AlignConcat1x1(nn.Module):

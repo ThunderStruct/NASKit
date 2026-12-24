@@ -1,4 +1,6 @@
-from functools import partial
+
+from functools import partial 
+
 class PartialWrapper(partial):
     """
     A custom :class:`~functools.partial` subclass that supports equality.
@@ -32,6 +34,12 @@ class PartialWrapper(partial):
 
 
     def intersect_equals(self, other):
+        """
+        Checks if the intersection of the kwargs is equal. 
+
+        i.e., if the kwargs are {a: 1, b: 2} and {a: 1, b: 2, c: 4}, then 
+        they are equal despite not having the same number of kwargs.
+        """
         if not isinstance(other, PartialWrapper):
             raise NotImplemented
 

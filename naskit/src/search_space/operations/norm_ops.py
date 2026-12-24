@@ -254,6 +254,11 @@ class InstanceNormalization(AbstractOperation):
             hyperparameters
         """
         # deepcopy the memoized partials list
+        if in_shape[2] * in_shape[3] == 1:
+            # each channel is normalized across its spatial elements, so there
+            # has to be more than 1 (PyTorch raises an exception otherwise)
+            return []
+
         partials = deepcopy(InstanceNormalization.get_all_partials())
 
         for idx, p_op in enumerate(partials):

@@ -221,7 +221,7 @@ class GlobalAvgPool2d(AbstractOperation):
         # is not a regular sliding window operation (padding-inference is not
         # required). We add +1 to account for the single div. FLOP
         return calculate_pool_flops(out_shape=self.in_shape,
-                                    flope_per_element=1) + 1
+                                    flops_per_element=1) + 1
 
     @staticmethod
     def get_partials(in_shape):
@@ -415,6 +415,10 @@ class ReduceResolution(AbstractOperation):
             )
             partials[idx].keywords['in_shape'] = in_shape
             partials[idx].keywords['out_shape'] = out_shape
+
+        # the input could be too small to be reduced any further
+        partials = list(filter(lambda p: min(p.keywords['out_shape'][2:]) > 0,
+                               partials))
 
         return partials
 

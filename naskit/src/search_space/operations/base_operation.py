@@ -143,9 +143,9 @@ class BaseOperation(nn.Module, abc.ABC):
             all combinations of hyperaparameters
         """
 
-        if hasattr(cls, '__ALL_PARTIALS'):
+        if '_ALL_PARTIALS' in cls.__dict__:
             # cached
-            return cls.__ALL_PARTIALS
+            return cls._ALL_PARTIALS
 
         ret_list = []
 
@@ -162,7 +162,7 @@ class BaseOperation(nn.Module, abc.ABC):
             # hyperparameter-less operation
             ret_list.append(PartialWrapper(cls))
 
-        cls.__ALL_PARTIALS = ret_list
+        cls._ALL_PARTIALS = ret_list
 
         return ret_list
 
@@ -266,5 +266,4 @@ class OperationType(Enum):
                                      # inception cell, hierarchical motif, etc.)
     ROLE_SPECIFIC_OP    = auto()     # Rule-based operations that cannot be
                                      # sampled (InputStem, OutputStem)
-
 

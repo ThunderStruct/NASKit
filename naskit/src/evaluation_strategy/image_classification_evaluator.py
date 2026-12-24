@@ -1,8 +1,8 @@
 from ..evaluation_strategy.base_evaluator import BaseEvaluator
-from ..evaluation_strategy.cl_evaluation_protocol import CLEvaluatorProtocol
 from ..utilities.logger import Logger
 from ..utilities.functional.misc_utils import flatten_dict
 from ..utilities.logger import TrainingLogger
+from ..utilities.hooks import Hook
 from ..performance_metrics.eval_metrics import EvaluationMetrics
 
 import torch
@@ -12,26 +12,26 @@ import time
 from collections import defaultdict
 from copy import deepcopy
 
-class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
+class ImageClassificationEvaluator(BaseEvaluator):
 
     def __init__(self,
                  device,
                  save_training_logs,
-                 verbose,
-                 xai_interpreter=None):
+                 verbose):
         super().__init__(device=device,
                          save_training_logs=save_training_logs,
-                         verbose=verbose,
-                         xai_interpreter=xai_interpreter)
+                         verbose=verbose)
 
 
     def _calculate_batch_metrics(self, split, loss,
                                  outputs, labels, n_batches,
-                                 top_k=[]):
+                                 top_k=None):
         """
         TODO: add hook for batch/epoch metrics calculation to allow additional
         metrics' calculations per task
         """
+
+        top_k = [] if top_k is None else top_k
 
         if split not in self.running_metrics:
             # init running metrics
@@ -42,11 +42,12 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
             self.running_metrics[split]['avg_loss'] = 0
             self.running_metrics[split]['acc_conv_rates'] = []
             self.running_metrics[split]['loss_conv_rates'] = []
-            if len(top_k) > 0:
-                # `avg_acc` == `top_1_acc`
-                self.running_metrics[split]['top_k'] = {
-                    k: (0.0, 0.0) for k in top_k
-                }
+        if len(top_k) > 0 and \
+        'top_k' not in self.running_metrics[split]:
+            # `avg_acc` == `top_1_acc`
+            self.running_metrics[split]['top_k'] = {
+                k: (0.0, 0.0) for k in top_k
+            }
 
         metrics = self.running_metrics[split]
         metrics['running_loss'] += loss.item()
@@ -69,7 +70,8 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
         if len(top_k) > 0:
             for k in top_k:
                 # calculate top_k accuracy
-                _, pred = outputs.topk(k, 1, True, True)
+                effective_k = min(k, outputs.size(1))
+                _, pred = outputs.topk(effective_k, 1, True, True)
                 crct, tot = metrics['top_k'][k]
                 crct += torch.eq(pred, labels.view(-1, 1)).sum().item()
                 tot += labels.size(0)
@@ -160,9 +162,11 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
                                                 batch_res['avg_acc'])
 
             except Exception as e:
-                Logger.debug(model.adj_matrix)
-                Logger.debug(str(model))
-                model.visualize()
+                Logger.error(f"Training failed for model: {e}")
+                Logger.debug(f"Model architecture: {model.adj_matrix}")
+                Logger.debug(f"Model details: {str(model)}")
+                if hasattr(model, 'visualize'):
+                    model.visualize()
                 raise e
 
 
@@ -189,10 +193,6 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
                                                           n_batches=n_batches,
                                                           top_k=[1, 5])
 
-                # pass samples to the interpreter for caching (if applicable)
-                if self.xai is not None:
-                    _, y_pred = torch.max(outputs, 1)
-                    self.xai.cache_predictions(inputs, (y_pred == labels))
 
                 if self.verbose:
                     TrainingLogger.log_validation(epoch,
@@ -201,7 +201,24 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
                                                   batch_res['avg_acc'])
 
 
-    def optimize(self, model, task, fine_tune=False, dir='./model_metrics/'):
+    def _early_stop(self, model, task, metrics, epoch):
+        """
+        Checks if the candidate's training should be cut short, based on both
+        the task's callbacks and the pipeline's `Hook.EARLY_STOP` hooks
+        """
+        early_stop = False
+
+        for cb in task.callbacks:
+            cb(metrics, task.num_classes, model)
+            if cb.early_stop:
+                early_stop = True
+
+        return any(self.hooks.fire(Hook.EARLY_STOP,
+                                   model, task, metrics, epoch)) or early_stop
+
+
+    def optimize(self, model, task, dir='./model_metrics/',
+                 epochs=None, resumable=False):
         """
         Candidate optimization; this is the "evaluation" phase in a traditional
         NAS cycle.
@@ -211,79 +228,90 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
             in-place)
             task (:class:`~BaseTask`): any :class:`~BaseTask` sub-\
             class, defining the optimization task/objectives
-            fine_tune (:obj:`bool`): defines whether the optimization \
-            should fine-tune the model or fully optimize it.
+            epochs (:obj:`int`, optional): the number of epochs to train the \
+            model for; defaults to `task.candidate_epochs`
+            resumable (:obj:`bool`): whether or not to keep the training \
+            state on the model, so that calling this again continues the \
+            training rather than restarting it
         """
 
-        if self.device.type != 'cpu':
-            # move model to GPU
-            model.cuda()
+        epochs = task.candidate_epochs if epochs is None else epochs
+        assert epochs > 0, 'Candidates must be trained for at least 1 epoch'
+
+        model.to(self.device)
 
         model.activate_task(task.id)
 
         # loss function
         self.criterion = nn.CrossEntropyLoss()
 
-        # candidate optimzer
-        # optimizer = optim.SGD(model.parameters(),
-        #                       lr=task.lr,
-        #                       momentum=0.9)
-        lr = task.learning_rate if not fine_tune else task.finetune_lr
-        optimizer = optim.Adam(filter(lambda p: p.requires_grad,
-                                      model.parameters()),
-                               lr=lr)
+        # pick up from where the model left off, if applicable
+        optimizer, start_epoch = model.training_state.pop(task.id, (None, 0))
+
+        if optimizer is None:
+            # candidate optimzer
+            # optimizer = optim.SGD(model.parameters(),
+            #                       lr=task.lr,
+            #                       momentum=0.9)
+            lr = task.learning_rate
+            optimizer = optim.Adam(filter(lambda p: p.requires_grad,
+                                          model.parameters()),
+                                   lr=lr)
+
+        # callbacks are shared between candidates; do not carry over the state
+        for cb in task.callbacks:
+            if hasattr(cb, 'reset'):
+                cb.reset()
+            elif cb.early_stop:
+                Logger.warning(
+                    f'`{type(cb).__name__}` is still stopping early because of '
+                    'a previous candidate! Define a `reset()` method to clear '
+                    'its state between candidates'
+                )
 
         # init loaders
         train_loader, val_loader = task.loaders()
 
         # training metrics
         eval_metrics = EvaluationMetrics(task.metadata)
+        size_metrics = self._model_size_metrics(model)
 
         if self.verbose:
             TrainingLogger.reset(task.id, task.version, task.name,
-                                 task.candidate_epochs,
+                                 start_epoch + epochs,
                                  len(train_loader), len(val_loader),
                                  log_to_file=self.save_training_logs)
 
-        for epoch in range(task.candidate_epochs):
+        for epoch in range(start_epoch, start_epoch + epochs):
             start_time = time.time()
-            early_stop = False
 
             self._train(model, epoch, train_loader, optimizer, self.criterion)
             self._validate(model, epoch, val_loader, self.criterion)
 
             metrics = self._calculate_epoch_metrics(reset_running_metrics=True)
             flat_metrics = flatten_dict(metrics, sep='_')
+            flat_metrics.update(size_metrics)
 
             eval_metrics.add_metrics(metrics=flat_metrics,
                                      epoch=epoch,
                                      start_time=start_time)
 
+            self.hooks.fire(Hook.POST_EPOCH,
+                            model, task, flat_metrics, epoch)
+
             if task.objective.target_threshold_met(eval_metrics):
                 break
 
-            for cb in task.callbacks:
-                cb(flat_metrics, task.num_classes, model)
-                if cb.early_stop:
-                    early_stop = True
-
-            if early_stop:
+            if self._early_stop(model, task, flat_metrics, epoch):
                 Logger.critical(f'Early stopping candidate...')
                 break
 
-        # TODO: move the XAI calculation and recording to a hook for flexibility
-        # init XAI data
-        xai_name, xai_scores = 'None', []
-        if self.xai is not None:
-            xai_scores = self.xai.interpret(model,
-                                            self.xai.get_cached_predictions()\
-                                            .to(self.device))
-            xai_name = self.xai.name
-
-        Logger.progress(f'XAI: {xai_name} -- Scores {xai_scores}')
+        if resumable:
+            model.training_state[task.id] = (optimizer, epoch + 1)
 
         # commit candidate data
-        TrainingLogger.commit_file(filename=str(hash(model)) + '.txt')
+        TrainingLogger.commit_file(filename=str(hash(model)) + '.txt',
+                                   append=start_epoch > 0)
 
         model.metrics.add_eval_metrics(eval_metrics)
         model.metrics.save(filename=str(hash(model)) + '.csv',
@@ -304,9 +332,7 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
             case a special case needs multiple epochs
         """
 
-        if self.device.type != 'cpu':
-            # move model to GPU
-            model.cuda()
+        model.to(self.device)
 
         model.activate_task(task.id)
 
@@ -325,6 +351,7 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
 
         # training metrics
         eval_metrics = EvaluationMetrics(task.metadata)
+        size_metrics = self._model_size_metrics(model)
 
         Logger.info(
             f'Evaluating model ({str(model.wl_hash)}) '
@@ -338,6 +365,7 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
 
             metrics = self._calculate_epoch_metrics(reset_running_metrics=True)
             flat_metrics = flatten_dict(metrics, sep='_')
+            flat_metrics.update(size_metrics)
 
             eval_metrics.add_metrics(metrics=flat_metrics,
                                      epoch=epoch,
@@ -350,20 +378,3 @@ class ImageClassificationEvaluator(BaseEvaluator, CLEvaluatorProtocol):
                                dir=dir)
 
         return eval_metrics
-
-
-    def fine_tune(self, model, task, output_layer_only=False,
-                  dir='./model_metrics/'):
-        """
-        """
-
-        if output_layer_only:
-            # freeze all layers except the output layer; class-incremental
-            for param in model.parameters():
-                param.requires_grad = False
-            # unfreeze output layer
-            for param in model.get_output_layer(task.id).parameters():
-                param.requires_grad = True
-
-        return self.optimize(model, task, fine_tune=True, dir=dir)
-

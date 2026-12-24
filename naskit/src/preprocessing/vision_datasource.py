@@ -1,4 +1,5 @@
 from ..utilities.metadata.datasource_metadata import DataSourceMetadata
+from ..utilities.config import Config
 import torch
 import os
 import re
@@ -72,10 +73,9 @@ class VisionDataSource:
     def __init__(self, path, dataset=None, transform=None, num_workers=4,
                  autoload=False, train_data=None, val_data=None,
                  segment_size=None, segment_idx=None):
-        assert dataset is None or isinstance(dataset,
-                                             VisionDataSource.Dataset), (
+        assert dataset is None or isinstance(dataset, self.Dataset), (
             'The dataset provided is invalid! Make sure it '
-            'is of type `VisionDataSource.Dataset`'
+            f'is of type `{type(self).__name__}.Dataset`'
         )
 
         self.dataset = dataset
@@ -96,38 +96,26 @@ class VisionDataSource:
     def load(self):
         """
         Dataset loading
-        (downloads torchvision datasets if not previously downloaded)
+        (downloads supported datasets if not previously downloaded)
         """
 
         trns = self.transform
         if self.dataset == VisionDataSource.Dataset.CIFAR10:
-            self.train_data = torchvision.datasets.CIFAR10(root=self.path,
-                                                           train=True,
-                                                           download=True,
-                                                           transform=trns)
-            self.val_data = torchvision.datasets.CIFAR10(root=self.path,
-                                                         train=False,
-                                                         download=True,
-                                                         transform=trns)
+            self.train_data, self.val_data = \
+            VisionDataSource.__torchvision_dataset_factory(
+                torchvision.datasets.CIFAR10, self.path, trns
+            )
 
         elif self.dataset == VisionDataSource.Dataset.CIFAR100:
-            self.train_data = torchvision.datasets.CIFAR100(root=self.path,
-                                                            train=True,
-                                                            download=True,
-                                                            transform=trns)
-            self.val_data = torchvision.datasets.CIFAR100(root=self.path,
-                                                          train=False,
-                                                          download=True,
-                                                          transform=trns)
+            self.train_data, self.val_data = \
+            VisionDataSource.__torchvision_dataset_factory(
+                torchvision.datasets.CIFAR100, self.path, trns
+            )
         elif self.dataset == VisionDataSource.Dataset.MNIST:
-            self.train_data = torchvision.datasets.MNIST(root=self.path,
-                                                         train=True,
-                                                         download=True,
-                                                         transform=trns)
-            self.val_data = torchvision.datasets.MNIST(root=self.path,
-                                                       train=False,
-                                                       download=True,
-                                                       transform=trns)
+            self.train_data, self.val_data = \
+            VisionDataSource.__torchvision_dataset_factory(
+                torchvision.datasets.MNIST, self.path, trns
+            )
         elif self.dataset == VisionDataSource.Dataset.IMAGENET:
             self.train_data = torchvision.datasets.ImageNet(root=self.path,
                                                             split='train',
@@ -138,11 +126,14 @@ class VisionDataSource:
         elif self.dataset == VisionDataSource.Dataset.CUSTOM:
             train_path = os.path.join(self.path, 'train')
             val_path = os.path.join(self.path, 'val')
-            self.train_data = torchvision.dataset.ImageFolder(root=train_path,
-                                                              transform=trns)
-            self.val_data = torchvision.dataset.ImageFolder(root=val_path,
-                                                            transform=trns)
-
+            self.train_data = torchvision.datasets.ImageFolder(
+                root=train_path,
+                transform=trns
+            )
+            self.val_data = torchvision.datasets.ImageFolder(
+                root=val_path,
+                transform=trns
+            )
         if self.segment_size is None:
             self.segment_size = len(self.val_data.classes)
 
@@ -150,6 +141,41 @@ class VisionDataSource:
     # --------------------------------------------------------------------------
     # STATIC UTILITIES
 
+    @staticmethod
+    def __torchvision_dataset_factory(cls, path, transform):
+        try:
+            train_data = cls(root=path, train=True, download=False,
+                             transform=transform)
+            val_data = cls(root=path, train=False, download=False,
+                           transform=transform)
+            return train_data, val_data
+        except RuntimeError:
+            pass
+
+        mirror = Config.DATASET_DOWNLOAD_MIRRORS.get(cls.__name__)
+        if mirror is not None:
+            try:
+                Logger.info(
+                    f'Downloading {cls.__name__} from configured mirror...'
+                )
+                torchvision.datasets.utils.download_and_extract_archive(
+                    url=mirror,
+                    download_root=path,
+                    filename=cls.filename,
+                    md5=cls.tgz_md5
+                )
+            except Exception as e:
+                Logger.warning(
+                    f'Configured {cls.__name__} mirror failed: {e}. '
+                    'Falling back to the torchvision source.'
+                )
+
+        train_data = cls(root=path, train=True, download=True,
+                         transform=transform)
+        val_data = cls(root=path, train=False, download=True,
+                       transform=transform)
+
+        return train_data, val_data
 
     @staticmethod
     def class_segmentation_factory(path, dataset,
@@ -318,10 +344,28 @@ class VisionDataSource:
     # UTILITIES
 
     @property
+    def classes(self):
+        if self.val_data is not None:
+            return self.val_data.classes
+        return []
+
+    @property
+    def in_shape(self):
+        if self.train_data is not None:
+            return tuple(self.train_data[0][0].size())
+        return None
+
+    @property
+    def num_classes(self):
+        return len(self.classes)
+
+    @property
     def metadata(self):
         params = ['path', 'segment_size', 'segment_idx', 'num_workers']
 
-        transforms = [str(t) for t in self.transform.transforms]
+        transforms = []
+        if self.transform is not None:
+            transforms = [str(t) for t in self.transform.transforms]
         dataset = ''
         if self.dataset is not None:
             dataset = self.dataset.name
@@ -350,5 +394,3 @@ class VisionDataSource:
             return False
 
         return self.metadata == other.metadata
-
-

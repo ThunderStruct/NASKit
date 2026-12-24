@@ -9,3 +9,4 @@ from .activation_ops import *  # noqa
 from .composite_ops import *  # noqa
 from .role_specific_operations import *  # noqa
 from .functional_operations import *  # noqa
+from .nasbench_ops import *  # noqa

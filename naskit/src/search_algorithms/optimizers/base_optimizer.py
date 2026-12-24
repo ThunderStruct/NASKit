@@ -3,6 +3,7 @@ from ...utilities.logger import Logger
 from ...performance_metrics.optimizer_metrics import OptimizerMetrics
 from ...search_space.search_spaces.base_search_space import BaseSearchSpace
 from ...task.base_task import BaseTask
+from ..candidate import Candidate
 
 class BaseOptimizer(abc.ABC):
 
@@ -11,7 +12,7 @@ class BaseOptimizer(abc.ABC):
 
         self._current_task = None
         self._best_candidate = None
-        self._enable_cl = False
+        self._candidate_cache = []
 
         self._cache_top_n_candidates = cache_top_n_candidates
 
@@ -30,7 +31,8 @@ class BaseOptimizer(abc.ABC):
 
         Returns:
             :obj:`list`: list of scalar scores per model across given tasks. \
-            The returned scores' list preserves the order of the passed `models`
+            The returned scores' list preserves the order of the passed
+            `models`
         """
 
         scores_per_model = [0.0 for _ in models]    # init with 0.0 scores
@@ -38,7 +40,7 @@ class BaseOptimizer(abc.ABC):
             # each task is scored individually as:
             # a) tasks could have different scoring functions,
             # b) the accuracy obtained on - for instance - ImageNet cannot be
-            # compared with that of CIFAR10 (number of classes + complexity) and
+            # compared with CIFAR10 (number of classes + complexity) and
             # c) to support multi-modality in the future
 
             t_scores = task.scoring_func(models, task)
@@ -73,46 +75,35 @@ class BaseOptimizer(abc.ABC):
         """
         assert models and len(models) > 0, 'No models were passed to selection'
 
-        if self._best_candidate is None:
-            # intial candidate(s)
-            if len(models) == 1:
-                self._best_candidate = models[0]
-                return
-            # else; calculate relative scores for all given models
-
-        # relative scoring between given model(s) and the cached best candidate
-        all_candidates = [self._best_candidate]
+        # relative scoring between given model(s) and cached candidates
+        old_best_candidate = self._best_candidate
+        all_candidates = list(self._candidate_cache)
         all_candidates.extend(models)
 
         scores = self._candidate_scoring(all_candidates, tasks)
-        # sort scores in descending order; highest score at [0]
-        # (this is also used for gc later)
-        # `scores` preserves ordering; i.e. scores[0] -> models[0]'s score
-        sorted_scores = sorted(scores, reverse=True)
+        sorted_indices = sorted(
+            range(len(scores)),
+            key=lambda idx: scores[idx],
+            reverse=True
+        )
+        cache_size = max(self._cache_top_n_candidates, 1)
+        self._candidate_cache = [
+            all_candidates[idx] for idx in sorted_indices[:cache_size]
+        ]
+        self._best_candidate = self._candidate_cache[0]
 
-        candidate_idx = scores.index(sorted_scores[0])
-
-        if candidate_idx != 0:
+        if old_best_candidate is not None and \
+        self._best_candidate is not old_best_candidate:
             # new best candidate was selected
-            old_id = self._best_candidate.id
-            old_v = self._best_candidate.version
-            new_id = all_candidates[candidate_idx].id
-            new_v = all_candidates[candidate_idx].version
+            old_id = old_best_candidate.id
+            old_v = old_best_candidate.version
+            new_id = self._best_candidate.id
+            new_v = self._best_candidate.version
 
             Logger.critical((
                 f'A new top candidate has been selected '
                 f'(Model ({old_id} v{old_v}) -> Model ({new_id} v{new_v})'
             ))
-
-        self._best_candidate = all_candidates[candidate_idx]
-
-        # housekeeping; delete models outside the caching range
-        for s_idx, score in enumerate(sorted_scores):
-            if s_idx > self._cache_top_n_candidates - 1:
-                # get candidate's index from preserved scores list
-                del all_candidates[scores.index(score)]
-                # gc triggered once at the end of each NAS cycle for efficiency
-
 
     def add_results(self, model_metrics):
         """
@@ -121,6 +112,59 @@ class BaseOptimizer(abc.ABC):
 
         # commit new results to optimizer records
         self.metrics.add_results(model_metrics)
+
+
+    def ask(self):
+        """
+        Proposes the next candidate(s) to be evaluated.
+
+        By default, this gives every model from :func:`~sample` the task's
+        `candidate_epochs`. Override it if the optimizer also decides on the
+        training budget (e.g. Successive Halving/Hyperband); the same model
+        can be asked for more than once to continue training it.
+
+        Returns:
+            :obj:`list`: a list of :class:`~Candidate` objects. An empty list \
+            or `None` is returned if the optimizer failed to find any
+        """
+        models = self.sample()
+
+        if models is None:
+            return None
+
+        return [Candidate(model, self._current_task.candidate_epochs) \
+                for model in models]
+
+
+    def tell(self, candidates, tasks=None):
+        """
+        Feeds the evaluated candidate(s) back to the optimizer.
+
+        Args:
+            candidates (:obj:`list`): the evaluated :class:`~Candidate` \
+            objects
+            tasks (:obj:`list`, optional): list of all encountered tasks; \
+            defaults to the currently assigned task
+        """
+        for candidate in candidates:
+            self.add_results(candidate.results)
+
+        self.candidate_selection(
+            models=[candidate.model for candidate in candidates],
+            tasks=[self._current_task] if tasks is None else tasks
+        )
+
+
+    def reject(self, candidates):
+        """
+        Called when candidate(s) are filtered out prior to their evaluation
+        (i.e. they will not be passed to :func:`~tell`). Override this if the
+        optimizer keeps track of its pending candidates.
+
+        Args:
+            candidates (:obj:`list`): the rejected :class:`~Candidate` objects
+        """
+        pass
 
 
     def assign_task(self, task):
@@ -152,9 +196,9 @@ class BaseOptimizer(abc.ABC):
         return self._best_candidate.metrics
 
 
-    # --------------------------------------------------------------------------
+    # -------------------------------------------------------------------------
     #   Abstract Methods (implement to conform to this base class)
-    # --------------------------------------------------------------------------
+    # -------------------------------------------------------------------------
 
 
     @abc.abstractmethod
@@ -164,12 +208,10 @@ class BaseOptimizer(abc.ABC):
         accessible through `optimizer._current_task.search_space`)
 
         Returns:
-            :obj:`list`: a list of :class:`~Network` (contains $> 1$ model for \
-            population-based optimizers, a list of 1 element otherwise ). An \
-            empty list or `None` may be returned if the optimizer failed to \
-            sample an architecture.
+            :obj:`list`: a list of :class:`~Network` (contains $> 1$ model
+            for population-based optimizers, a list of 1 element otherwise).
+            An empty list or `None` may be returned if the optimizer failed
+            to sample an architecture.
         """
 
         raise NotImplementedError('Abstract method was not implemented')
-
-

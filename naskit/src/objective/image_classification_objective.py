@@ -20,6 +20,10 @@ class ICObjective(BaseObjective):
         # Training Loss Convergence Rate
         # (second derivative of train. loss)
         TRAIN_LOSS_CONV          = auto()
+        # Zero-Cost Proxies (see `ZeroCostEvaluator`)
+        GRAD_NORM               = auto()
+        SNIP                    = auto()
+        SYNFLOW                 = auto()
 
 
     _DEFAULTS = {
@@ -71,6 +75,32 @@ class ICObjective(BaseObjective):
             'thresholds_enabled': False,
             'min_threshold': -1.0,
             'target_threshold': 1.0
+        },
+        # the proxies' values are unbounded and only meaningful relative to
+        # one another, so there are no sensible default thresholds
+        Metric.GRAD_NORM: {
+            'key': 'grad_norm',
+            'polarity': 1,
+            'weight': 0.8,
+            'thresholds_enabled': False,
+            'min_threshold': 0.0,
+            'target_threshold': np.inf
+        },
+        Metric.SNIP: {
+            'key': 'snip',
+            'polarity': 1,
+            'weight': 0.8,
+            'thresholds_enabled': False,
+            'min_threshold': 0.0,
+            'target_threshold': np.inf
+        },
+        Metric.SYNFLOW: {
+            'key': 'synflow',
+            'polarity': 1,
+            'weight': 0.8,
+            'thresholds_enabled': False,
+            'min_threshold': 0.0,
+            'target_threshold': np.inf
         }
     }
 

@@ -24,10 +24,19 @@ class OptimizerMetrics:
 
 
     def model_exists(self, model):
-        if 'model_hash' not in self.records:
+        if self.records.empty:
             return False
 
-        return hash(model) in self.records['model_hash'].values
+        if 'model.wl_hash' in self.records:
+            return model.wl_hash in self.records['model.wl_hash'].values
+
+        if 'model_hash' in self.records:
+            return hash(model) in self.records['model_hash'].values
+
+        if 'model.model_hash' in self.records:
+            return hash(model) in self.records['model.model_hash'].values
+
+        return False
 
 
     def save(self, filename, dir='./nas_results/'):
@@ -48,5 +57,4 @@ class OptimizerMetrics:
 
     def __repr__(self):
         return str(self)
-
 

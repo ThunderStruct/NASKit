@@ -46,7 +46,9 @@ class ActivatedConv(AbstractOperation):
             self.depthwise = nn.Conv2d(in_shape[1],
                                        in_shape[1],
                                        kernel_size,
+                                       stride=stride,
                                        padding=self.padding,
+                                       dilation=dilation,
                                        groups=in_shape[1])
             self.pointwise = nn.Conv2d(in_shape[1], filter_count, 1)
         else:
@@ -71,11 +73,11 @@ class ActivatedConv(AbstractOperation):
             :class:`torch.Tensor`: the operation's output data
         """
 
-        if separable:
+        if self.separable:
             x = self.depthwise(x)
             x = self.pointwise(x)
         else:
-            x = self.conv()
+            x = self.conv(x)
 
         x = self.activation(x)
 
@@ -123,9 +125,10 @@ class ActivatedConv(AbstractOperation):
             out_shape = kernel_based_outshape(in_shape=in_shape,
                                               kernel_size=k_size,
                                               filter_count=fc,
-                                              stride=1,
+                                              stride=p_op.keywords['stride'],
                                               padding='same',
-                                              dilation=1)
+                                              dilation=\
+                                              p_op.keywords['dilation'])
 
             partials[idx].keywords['in_shape'] = in_shape
             partials[idx].keywords['out_shape'] = out_shape
@@ -190,7 +193,7 @@ class ConvBnReLUBlock(AbstractOperation):
         c_flops = calculate_conv_flops(in_shape=self.in_shape,
                                        out_shape=self.out_shape,
                                        kernel_size=self.kernel_size)
-        bn_flops = calculate_norm_flops(in_shape=self.in_shape)
+        bn_flops = calculate_norm_flops(in_shape=self.out_shape)
 
         return c_flops + bn_flops
 
@@ -298,12 +301,14 @@ class ResidualBlock(AbstractOperation):
             :obj:`float`: the operation's FLOPs
         """
 
+        # the first conv already maps to `filter_count` channels, so everything
+        # that follows operates on the output shape
         c1_flops = calculate_conv_flops(in_shape=self.in_shape,
-                                        out_shape=self.in_shape, # padding:same
+                                        out_shape=self.out_shape,
                                         kernel_size=3)
-        bn_flops = calculate_norm_flops(in_shape=self.in_shape)
+        bn_flops = calculate_norm_flops(in_shape=self.out_shape)
 
-        c2_flops = calculate_conv_flops(in_shape=self.in_shape,
+        c2_flops = calculate_conv_flops(in_shape=self.out_shape,
                                         out_shape=self.out_shape,
                                         kernel_size=3)
 
@@ -348,14 +353,8 @@ class ResidualBlock(AbstractOperation):
                                               stride=1,
                                               padding=1,
                                               dilation=1)
-            out_shape = (
-                out_shape[0],
-                max(out_shape[1], in_shape[1]),
-                out_shape[2],
-                out_shape[3]
-            )       # all dimensions remain the same,
-                    # the larger of the 2 channels (residual block / identity)
-                    # is used
+            # the resolution remains the same, and the identity is projected to
+            # `filter_count` channels to match the residual block's
 
             partials[idx].keywords['in_shape'] = in_shape
             partials[idx].keywords['out_shape'] = out_shape
@@ -424,25 +423,25 @@ class InceptionBlock(AbstractOperation):
             :obj:`float`: the operation's FLOPs
         """
 
-        c_flops = calculate_conv_flops(in_shape=self.in_shape,
-                                       out_shape=self.in_shape,
-                                       kernel_size=1)
-        c_flops += calculate_conv_flops(in_shape=self.in_shape,
-                                        out_shape=self.in_shape,
-                                        kernel_size=1)
-        c_flops += calculate_conv_flops(in_shape=self.in_shape,
-                                        out_shape=self.in_shape,
-                                        kernel_size=3)
-        c_flops += calculate_conv_flops(in_shape=self.in_shape,
-                                        out_shape=self.in_shape,
-                                        kernel_size=1)
-        c_flops += calculate_conv_flops(in_shape=self.in_shape,
-                                        out_shape=self.in_shape,
-                                        kernel_size=5)
-        c_flops += calculate_conv_flops(in_shape=self.in_shape,
-                                        out_shape=self.out_shape,
-                                        kernel_size=1)
-        m_flops = calculate_pool_flops(out_shape=self.out_shape,
+        batch, channels, height, width = self.in_shape
+
+        # (in channels, out channels, kernel size) of each conv; the resolution
+        # is the same throughout
+        convs = [
+            (channels, self.filter_count_1, 1),
+            (channels, self.filter_count_3, 1),
+            (self.filter_count_3, self.filter_count_3, 3),
+            (channels, self.filter_count_5, 1),
+            (self.filter_count_5, self.filter_count_5, 5),
+            (channels, self.filter_count, 1)
+        ]
+        c_flops = sum(
+            calculate_conv_flops(in_shape=(batch, in_c, height, width),
+                                 out_shape=(batch, out_c, height, width),
+                                 kernel_size=k_size)
+            for in_c, out_c, k_size in convs
+        )
+        m_flops = calculate_pool_flops(out_shape=self.in_shape,
                                        flops_per_element=1)
 
         return c_flops + m_flops
@@ -483,5 +482,4 @@ class InceptionBlock(AbstractOperation):
             partials[idx].keywords['out_shape'] = out_shape
 
         return partials
-
 

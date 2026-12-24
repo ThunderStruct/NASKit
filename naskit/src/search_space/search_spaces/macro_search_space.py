@@ -1,17 +1,18 @@
-from ..operations.base_operation import BaseOperation
+from copy import deepcopy
 import numpy as np
 from ..operations.functional_operations import AlignConcat
 from ...utilities.functional.graph_utils import predecessor_successor_lists
 from ...utilities.functional.graph_utils import trim_isolate_nodes
 from ...utilities.functional.graph_utils import get_topological_orders
 from .base_search_space import BaseSearchSpace
+from ..model.network import Network
 from ..operations.role_specific_operations import OutputStem
 from ..operations.role_specific_operations import InputStem
-from ..cl_search_space_protocol import CLSearchSpaceProtocol
 from ...utilities.functional.graph_utils import dag_is_rooted_tree
 from .base_search_space import InvalidArchitectureException
 
-class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
+
+class MacroSearchSpace(BaseSearchSpace):
     """
     Macro Search Space definition.
 
@@ -43,12 +44,41 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
 
     #     return dag
 
-    def __generate_topology(self, num_vertices, base_topology=None):
+    def _enforce_topology_constraints(self, adj_matrix, selector=None):
+        """Apply the structural constraints of the macro search space."""
+        adj_matrix = np.triu(np.array(adj_matrix, dtype=int), 1)
+
+        pred, succ = predecessor_successor_lists(adj_matrix)
+        in_idx = 0
+        out_idx = len(adj_matrix) - 1
+
+        for op_idx, conns in enumerate(pred):
+            if op_idx == in_idx or op_idx == out_idx:
+                continue
+            elif len(conns) == 0 and len(succ[op_idx]) > 0:
+                pred[op_idx].append(in_idx)
+                succ[in_idx].append(op_idx)
+                adj_matrix[in_idx][op_idx] = 1
+            elif len(conns) > 0 and len(succ[op_idx]) == 0:
+                pred[out_idx].append(op_idx)
+                succ[op_idx].append(out_idx)
+                adj_matrix[op_idx][out_idx] = 1
+
+        adj_matrix = trim_isolate_nodes(adj_matrix)
+        if dag_is_rooted_tree(adj_matrix):
+            return adj_matrix
+
+        raise InvalidArchitectureException(
+            code=1,
+            msg='Could not find a valid topology'
+        )
+
+    def _generate_topology(self, num_vertices, selector=None):
         """
         This function implements an algorithm that ensures sampling DNN
         topologies in deterministic time. The following constraints were
-        inferred through trial-and-error, and may need further graph-theoretic 
-        or experimental (unit-testing) validation to ensure that edge-cases 
+        inferred through trial-and-error, and may need further graph-theoretic
+        or experimental (unit-testing) validation to ensure that edge-cases
         are covered.
 
         The sampling algorithm comprises of the following steps:
@@ -65,7 +95,7 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
             3. Adjacency matrix has no isolates (0-column/rows; degree 0 nodes).
             4. The sampled DAG is a rooted-tree \
             (see :func:`~dag_is_rooted_tree()`).
-            
+
         Args:
             num_vertices (:obj:`int`): the number of vertices in the generated \
             topology
@@ -83,106 +113,53 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                 # sequential path from node 0 to node num_vertices-1
                 adj_matrix[i, i + 1] = 1
 
-            # Continual Learning support (creating a mask from base topology)
-            if base_topology is not None:
-                # mask topology excluding the output layer
-                # (applying element-wise OR to allow the creation of new edges)
-                # Note: only new nodes will be single branched
-                base_n = len(base_topology)
-                mask = np.logical_or(adj_matrix[:base_n,:base_n], base_topology)
-                adj_matrix[:base_n-1,:base_n-1] = mask[:-1,:-1]
-                adj_matrix[-1:,-1:] = mask[-1:,-1:] # output layer
 
             return adj_matrix
 
         # MULTI-BRANCH TOPOLOGY
         # ----------------------------------------------------------------------
         # Step 1: sample random topology
-        adj_matrix = np.random.choice([0, 1],
-                                      # for non-uniform prob: p=[0.7, 0.3])
-                                      size=(num_vertices,
-                                            num_vertices))
-
-        # Continual Learning support (creating a mask from base topology)
-        if base_topology is not None:
-            # mask topology excluding the output layer
-            # (applying element-wise OR to allow the creation of new edges)
-            base_n = len(base_topology)
-            mask = np.logical_or(adj_matrix[:base_n,:base_n], base_topology)
-            adj_matrix[:base_n-1,:base_n-1] = mask[:-1,:-1]
-            adj_matrix[-1:,-1:] = mask[-1:,-1:] # output layer
-        
-        # ----------------------------------------------------------------------
-        # Step 2: Ensure graph is acyclic (upper triangular matrix)
-        # ensure no self-connections / prevent cycles
-        adj_matrix = np.triu(adj_matrix, 1)
-
-        # ----------------------------------------------------------------------
-        # Step 3: compute precessor & successor lists
-        pred, succ = predecessor_successor_lists(adj_matrix)
-
-        # ----------------------------------------------------------------------
-        # Step 4: establish intermediary connections (if needed)
-        in_idx = 0
-        out_idx = len(adj_matrix) - 1
-
-        for op_idx, conns in enumerate(pred):
-            if op_idx == in_idx or op_idx == out_idx:
-                # skip input/output stems
-                continue
-
-            # Step 4.a
-            elif len(conns) == 0 and len(succ[op_idx]) > 0:
-                # has outputs but no inputs; connect to the input stem
-                pred[op_idx].append(in_idx)
-                succ[in_idx].append(op_idx)
-                # sets edges from in_idx to op_idx (to maintain triu)
-                adj_matrix[in_idx][op_idx] = 1
-
-            # Step 4.b
-            elif len(conns) > 0 and len(succ[op_idx]) == 0:
-                # has inputs but no outputs; connect to output stem
-                pred[out_idx].append(op_idx)
-                succ[op_idx].append(out_idx)
-                # sets edge from op_idx to out_idx (to maintain triu)
-                adj_matrix[op_idx][out_idx] = 1
-
-        # [REMOVED]: this is unnecessary as any enforced connections CANNOT
-        # create cycles (when step 4.a and 4.b apply the connections to the 
-        # upper triangle; this has been fixed).
-
-        # force upper triangular matrix (again, post intermediary connections)
-        # adj_matrix = np.triu(adj_matrix, 1)
+        selector = self._resolve_selector(selector)
+        if selector is None:
+            adj_matrix = np.random.choice(
+                [0, 1],
+                # for non-uniform prob: p=[0.7, 0.3])
+                size=(num_vertices, num_vertices)
+            )
+        else:
+            adj_matrix = np.zeros((num_vertices, num_vertices), dtype=int)
+            for source in range(num_vertices):
+                for target in range(source + 1, num_vertices):
+                    adj_matrix[source][target] = self._select_choice(
+                        choice_id=f'topology.edge.{source}.{target}',
+                        choices=[0, 1],
+                        weights=[0.5, 0.5],
+                        context={
+                            'source': source,
+                            'target': target,
+                            'num_vertices': num_vertices,
+                        },
+                        selector=selector
+                    )
 
 
-        # ----------------------------------------------------------------------
-        # Step 5: trim isolates/degree zero nodes (if any exist)
-        adj_matrix = trim_isolate_nodes(adj_matrix)
-
-        # ----------------------------------------------------------------------
-        # Step 6: check if the resulting DAG is a rooted tree
-        # Theoretically, this should always be true
-        if dag_is_rooted_tree(adj_matrix):
-            # valid multi-branch neural network topology
-            return adj_matrix
-
-        raise InvalidArchitectureException(code=1,
-                                           msg=(
-                                               'Could not find a valid '
-                                               'topology'
-                                          ))
+        return self._enforce_topology_constraints(
+            adj_matrix,
+            selector=selector
+        )
 
 
-    def __assign_operations(self, adj_matrix,
-                            in_stem_shape, out_stem_shape,
-                            default_ops=None, initial_op_id=0):
+    def _assign_operations(self, adj_matrix,
+                           in_stem_shape, out_stem_shape,
+                           initial_op_id=0, selector=None,
+                           parent_operations=None, mutation_idx=None):
         """
         Shape-aware operation assignment algorithm.
 
-        This fuction takes an architecture as an adjacency matrix + input/output 
+        This fuction takes an architecture as an adjacency matrix + input/output
         shapes, and assigns valid operations for all nodes.
 
-        This function is used for both the initial sample and the extension of 
+        This function is used for both the initial sample and the extension of
         the network.
 
         We use DFS to propagate feature shapes across the graph and
@@ -190,8 +167,6 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
         could yield a (0x0) output, etc.). Additionally, concatenation is also
         applied where applicable.
 
-        If a `default_ops` parameter is given, the function will extend the
-        missing nodes.
 
         """
 
@@ -202,14 +177,10 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
         ops = [None for _ in range(num_vertices)]
         id_tracker = initial_op_id
 
-        if default_ops is not None:
-            # augmenting network
-            ops[:len(default_ops)-1] = default_ops[:-1]
-        else:
-            # initial sample
-            ops[0] = InputStem.get_partials(in_stem_shape)[0]
-            ops[0].keywords['id'] = id_tracker
-            id_tracker += 1
+        # initial sample
+        ops[0] = InputStem.get_partials(in_stem_shape)[0]
+        ops[0].keywords['id'] = id_tracker
+        id_tracker += 1
 
         # compute topological order
         topological_orders = get_topological_orders(pred=pred)
@@ -255,10 +226,7 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                                                       out_stem_shape[1])[0]
             else:
                 # filter operations for validity
-                valid_partials = []
-
-                for op in self.operations:
-                    valid_partials.extend(op.func.get_partials(in_shape))
+                valid_partials = self._get_valid_partials(in_shape)
 
                 if len(valid_partials) == 0:
                     # will be caught internally on the search space level,
@@ -270,26 +238,18 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                                                        msg=exc_msg)
 
                 # get weights for valid operations' subset
-                # uniform weight of 1.0 as a default
-                weights_dict = {op: 1.0 for op in valid_partials}
-
                 all_sampled = [(op, depth) \
                                for op, depth in zip(ops, topological_orders) \
                                if op is not None]
 
-                for hook_id, weight_hook in self._operation_weights_hooks:
-                    weights_dict = weight_hook(weights_dict,
-                                               topological_orders[op_idx],
-                                               max(topological_orders),
-                                               [ops[i] for i in pred[op_idx]],
-                                               all_sampled,
-                                               in_shape)
-
-                    # normalize between hook calls to ensure uniformity
-                    weights_sum = sum(weights_dict.values())
-                    weights_dict = {key: value / weights_sum \
-                                    for key, value in weights_dict.items()}
-
+                weights_dict = self._weigh_operations(
+                    valid_partials,
+                    topological_orders[op_idx],
+                    max(topological_orders),
+                    [ops[i] for i in pred[op_idx]],
+                    all_sampled,
+                    in_shape
+                )
 
                 # [DEPRECATED]
                 # if self._operation_weights_hook is not None and False:
@@ -309,10 +269,28 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
                 # # normalize weights
                 # partial_probs = [w / sum(ordered_w) for w in ordered_w]
 
-                chosen_partial = np.random.choice(list(weights_dict.keys()),
-                                                  p=list(weights_dict.values()))
+                parent_partial = None
+                if parent_operations is not None:
+                    parent_partial = parent_operations[op_idx]
 
-                ops[op_idx] = chosen_partial
+                context = {
+                    'node': op_idx,
+                    'in_shape': in_shape,
+                    'depth': topological_orders[op_idx],
+                    'max_depth': max(topological_orders),
+                    'predecessors': tuple(pred[op_idx]),
+                    'sampled_operations': tuple(all_sampled),
+                }
+                chosen_partial = self._select_operation(
+                    choice_id=f'operation.node.{op_idx}',
+                    weights_dict=weights_dict,
+                    context=context,
+                    selector=selector,
+                    parent_partial=parent_partial,
+                    is_mutated=op_idx == mutation_idx
+                )
+
+                ops[op_idx] = deepcopy(chosen_partial)
 
             if 'id' not in ops[op_idx].keywords:
                 ops[op_idx].keywords['id'] = id_tracker
@@ -330,9 +308,18 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
     # --------------------------------------------------------------------------
 
 
-    def random_sample(self,
-                      in_shape, out_shape,
-                      max_attempts=10, initial_op_id=0):
+    def _architecture_is_valid(self, adj_matrix, operations):
+        return dag_is_rooted_tree(adj_matrix)
+
+    def compile(self, architecture, task_metadata):
+        """Compile a sampled macro architecture into a Network."""
+        adj_matrix, operations = architecture
+        model = Network()
+        model.compile(adj_matrix, operations, task_metadata)
+        return model
+
+    def sample(self, in_shape, out_shape, max_attempts=10,
+               initial_op_id=0, selector=None):
         """
         Randomly sample an architecture (a DAG + list of uncompiled operations),
         ensuring that:
@@ -343,20 +330,20 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
             3. Adjacency matrix has no isolates (0-column/rows)
             4. Has a valid respective list of operations/nodes
 
-        This is accomplished through 2 overarching steps: 
+        This is accomplished through 2 overarching steps:
             1. Generating a valid DNN graph topology.
             2. Assigning valid operations (that conform to the propagated \
             feature map sizes) to each node in the graph.
 
-        Author's note/anecdote: upon inspection of NASLib and other existing 
-        open-source NAS frameworks (primarily to study the inner-workings of 
-        NAS), I found that the sampling of architectures was somewhat lacking. 
-        Either blanket padding was used to maintain consistent feature map 
-        dimensinos was used, or brute-forcing was employed to find valid 
-        architectures (e.g. by checking against queryable benchmarks 
+        Author's note/anecdote: upon inspection of NASLib and other existing
+        open-source NAS frameworks (primarily to study the inner-workings of
+        NAS), I found that the sampling of architectures was somewhat lacking.
+        Either blanket padding was used to maintain consistent feature map
+        dimensinos was used, or brute-forcing was employed to find valid
+        architectures (e.g. by checking against queryable benchmarks
         [https://github.com/automl/NASLib/blob/8cb5d2ba1e29784de43039d9824c68\
-        e88fb1a1da/naslib/search_spaces/nasbench101/graph.py#L210]). To 
-        overcome this issue, a deterministic sampling algorithm was developed 
+        e88fb1a1da/naslib/search_spaces/nasbench101/graph.py#L210]). To
+        overcome this issue, a deterministic sampling algorithm was developed
         to efficiently and effectively sample across the entire search space.
 
         Args:
@@ -391,13 +378,23 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
             try:
                 # --------------------------------------------------------------
                 # Steps 1: sample a valid topology
-                adj_matrix = self.__generate_topology(self.num_vertices)
+                adj_matrix = self._generate_topology(
+                    self.num_vertices,
+                    selector=selector
+                )
 
                 # --------------------------------------------------------------
                 # Step 2: sample random valid operations for the given topology
-                ops = self.__assign_operations(adj_matrix,
-                                               in_shape, out_shape,
-                                               initial_op_id=initial_op_id)
+                ops = self._assign_operations(
+                    adj_matrix,
+                    in_shape,
+                    out_shape,
+                    initial_op_id=initial_op_id,
+                    selector=selector
+                )
+
+                if not self._architecture_is_valid(adj_matrix, ops):
+                    continue
 
 
             except InvalidArchitectureException as e:
@@ -412,7 +409,7 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
             except Exception as e:
                 raise e
 
-            # valid architecture found
+            # valid architecture found - return tuple (adjacency, operations)
             return adj_matrix, ops
 
         exc_msg = f'Could not find a valid architecture in {max_attempts} '
@@ -421,99 +418,167 @@ class MacroSearchSpace(BaseSearchSpace, CLSearchSpaceProtocol):
         raise InvalidArchitectureException(code=3,
                                            msg=exc_msg)
 
+    def mutate(self, parent, in_shape, out_shape, max_attempts=10,
+               initial_op_id=0, selector=None):
+        """Sample a valid one-step neighbor of a macro architecture."""
+        if not isinstance(parent, tuple) or len(parent) != 2:
+            raise ValueError('Parent must be an (adjacency, operations) tuple')
 
-    # --------------------------------------------------------------------------
-    # Conforming to the Contiual Search Space Protocol
-    # --------------------------------------------------------------------------
+        parent_adj, parent_operations = deepcopy(parent)
+        parent_adj = np.array(parent_adj, dtype=int)
 
+        if len(parent_adj) != len(parent_operations):
+            raise ValueError('Parent topology and operations must align')
 
-    def random_extend(self, adj_matrix, ops, initial_op_id=None,
-                      num_vertices=None, max_attempts=10):
+        mutation_types = []
+        if len(parent_operations) > 2:
+            # has more than just the input and output stems
+            mutation_types.append('operation')
+        if self.encoding != 'single-branch':
+            mutation_types.append('topology')
+
+        for attempt in range(max_attempts):
+            try:
+                mutation_type = self._select_choice(
+                    choice_id='mutation.type',
+                    choices=mutation_types,
+                    context={'attempt': attempt},
+                    selector=selector
+                )
+
+                mutation_idx = None
+                adj_matrix = parent_adj.copy()
+
+                if mutation_type == 'topology':
+                    edge_choices = [
+                        (source, target)
+                        for source in range(len(adj_matrix))
+                        for target in range(source + 1, len(adj_matrix))
+                    ]
+                    source, target = self._select_choice(
+                        choice_id='mutation.topology.edge',
+                        choices=edge_choices,
+                        context={
+                            'num_vertices': len(adj_matrix),
+                            'attempt': attempt,
+                        },
+                        selector=selector
+                    )
+                    adj_matrix[source][target] = int(
+                        not adj_matrix[source][target]
+                    )
+                    adj_matrix = self._enforce_topology_constraints(
+                        adj_matrix,
+                        selector=selector
+                    )
+
+                    if len(adj_matrix) != len(parent_operations):
+                        continue
+                    if np.array_equal(adj_matrix, parent_adj):
+                        continue
+                else:
+                    mutation_idx = self._select_choice(
+                        choice_id='mutation.operation.node',
+                        choices=range(1, len(parent_operations) - 1),
+                        context={
+                            'num_vertices': len(parent_operations),
+                            'attempt': attempt,
+                        },
+                        selector=selector
+                    )
+
+                operations = self._assign_operations(
+                    adj_matrix,
+                    in_shape,
+                    out_shape,
+                    initial_op_id=initial_op_id,
+                    selector=selector,
+                    parent_operations=parent_operations,
+                    mutation_idx=mutation_idx
+                )
+
+                if not self._architecture_is_valid(adj_matrix, operations):
+                    continue
+
+                operation_changed = any(
+                    not self._partials_match(first, second)
+                    for first, second in zip(operations, parent_operations)
+                )
+                if np.array_equal(adj_matrix, parent_adj) and \
+                not operation_changed:
+                    continue
+
+                return adj_matrix, operations
+            except InvalidArchitectureException as exc:
+                if exc.code in [1, 2]:
+                    continue
+                raise exc
+
+        exc_msg = f'Could not mutate a valid architecture in {max_attempts} '
+        exc_msg += 'attempts!'
+        raise InvalidArchitectureException(code=3, msg=exc_msg)
+
+    def crossover(self, parents, in_shape, out_shape, max_attempts=10,
+                  initial_op_id=0, selector=None):
         """
-        Topology Extension and Consolidation module.
+        Combine 2 parent architectures into a valid child.
 
-        Similar to :func:`~random_sample()`, this method samples a random
-        extention to a given graph (adjacency matrix + operations).
+        Every node in the child comes from one of the parents, along with its
+        input connections. The combination may not be valid as is, so it goes
+        through the same steps as a new sample:
+            1. The topology constraints are enforced (e.g. a node that is no \
+            longer used by any other node gets connected to the output)
+            2. The feature map shapes are propagated, and the operations that \
+            no longer fit are resampled
 
-
-        Note: the vertices added could contain identity operations, which
-        would essentially mean a connection/edge is added rather than a node.
-
-        Additionally, new edges can probabilistically spawn as we randomly
-        generate a new $n \times n$ adjacency matrix and apply logical OR to
-        mask the extension with the given subgraph.
-
-        The extended adjacency matrix guarantees the output layer to \
-        be the last vertex (`adj_matrix[-1]`) of the DAG.
-
-        Args:
-            adj_matrix (:class:`numpy.ndarray`): the graph's adjacency matrix
-            ops (:obj:`list`): the graph's nodes list
-            initial_op_id (:obj:`int`, optional): the starting operation ID \
-            for this extension (recommended value is the \
-            `max(o.id for o in supergraph) + 1`; if `None` is given, you may \
-            use :func:`~BaseOperation.get_auto_id()`)
-            num_vertices (:obj:`int`): the number of nodes to be extended
-            max_attempts (:obj:`int`): maximum attempts to find a valid \
-            architecture. If this is exceeded, a \
-            `InvalidArchitectureException` with code `3` is raised (caught \
-            and handled on the NAS level)
-
-        Returns:
-            :obj:`tuple`: a tuple comprising of an adjacency matrix \
-            (:class:`np.ndarray`) and a list of :class:`~PartialWrapper`-\
-            encapsulated :class:`~BaseOperation` objects (i.e. the layers in \
-            the network)
+        The child could still be identical to one of its parents, especially
+        if they are similar.
         """
+        (first_adj, first_ops), (second_adj, second_ops) = deepcopy(parents)
 
-        curr_n = len(adj_matrix)
-        # default to a quarter of the initial `num_vertices` of the search space
-        # with a minimum value of 1 vertex extension
-        n_extend = num_vertices if num_vertices else max(self.num_vertices // 4,
-                                                         1)
-        extended_shape = curr_n + n_extend
+        # the number of vertices may differ (isolate nodes are trimmed), so
+        # only the nodes that exist in both parents could be swapped
+        num_shared = min(len(first_ops), len(second_ops)) - 1
 
-        for _ in range(max_attempts):
-            # maximum attempts to find a valid architecture, otherwise raises
-            # exception
+        for attempt in range(max_attempts):
+            adj_matrix = np.array(first_adj, dtype=int)
+            parent_operations = list(first_ops)
+
+            for op_idx in range(1, num_shared):
+                parent_idx = self._select_choice(
+                    choice_id=f'crossover.node.{op_idx}',
+                    choices=[0, 1],
+                    context={'node': op_idx, 'attempt': attempt},
+                    selector=selector
+                )
+                if parent_idx == 1:
+                    adj_matrix[:op_idx, op_idx] = second_adj[:op_idx, op_idx]
+                    parent_operations[op_idx] = second_ops[op_idx]
 
             try:
-                # --------------------------------------------------------------
-                # Steps 1: extend adjacency matrix by `n_extend`
-                ext_adj = self.__generate_topology(extended_shape,
-                                                   base_topology=adj_matrix)
-
-                # --------------------------------------------------------------
-                # Step 2: sample valid operations for the given topology
-                out_shape = ops[-1].keywords['out_shape']
-                initial_id = initial_op_id or BaseOperation.get_auto_id()
-                ext_ops = self.__assign_operations(ext_adj,
-                                                   in_stem_shape=None,
-                                                   out_stem_shape=out_shape,
-                                                   default_ops=ops,
-                                                   initial_op_id=initial_id)
-                # replace the output layer's ID (the criteria used for
-                # consolidation on the `Network` level)
-                ext_ops[-1].keywords['id'] = ops[-1].keywords['id']
-
-            except InvalidArchitectureException as e:
-                if e.code == 1:
-                    # failed to establish a valid topology
+                adj_matrix = self._enforce_topology_constraints(
+                    adj_matrix,
+                    selector=selector
+                )
+                if len(adj_matrix) != len(parent_operations):
                     continue
-                elif e.code == 2:
-                    # could not find a valid operation for one or more nodes
+
+                operations = self._assign_operations(
+                    adj_matrix,
+                    in_shape,
+                    out_shape,
+                    initial_op_id=initial_op_id,
+                    selector=selector,
+                    parent_operations=parent_operations
+                )
+
+                if self._architecture_is_valid(adj_matrix, operations):
+                    return adj_matrix, operations
+            except InvalidArchitectureException as exc:
+                if exc.code in [1, 2]:
                     continue
-                else:
-                    raise e
-            except Exception as e:
-                raise e
+                raise exc
 
-            # valid architecture found
-            return ext_adj, ext_ops
-
-        exc_msg = f'Could not find a valid architecture in {max_attempts} '
-        exc_msg += 'attempts!'
-
-        raise InvalidArchitectureException(code=3,
-                                           msg=exc_msg)
-    
+        exc_msg = f'Could not cross over a valid architecture in {max_attempts}'
+        exc_msg += ' attempts!'
+        raise InvalidArchitectureException(code=3, msg=exc_msg)

@@ -278,7 +278,7 @@ class TrainingLogger:
                                 is_last=is_last)
 
 
-    def commit_file(filename, path='./training_logs/'):
+    def commit_file(filename, path='./training_logs/', append=False):
 
         dir_path = os.path.join(Config.BASE_PATH, path)
         full_path = os.path.join(dir_path, filename)
@@ -286,7 +286,8 @@ class TrainingLogger:
         ensure_dir(dir_path, True)
 
         try:
-            with open(full_path, 'w') as file:
+            with open(full_path, 'a' if append else 'w') as file:
+                file.write('\n' if append else '')
                 file.write('\n'.join(TrainingLogger.__log_file_content))
             # reset uncommitted content
             TrainingLogger.__log_file_content = []

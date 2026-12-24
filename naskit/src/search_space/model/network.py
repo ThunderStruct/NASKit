@@ -37,6 +37,9 @@ class Network(nn.Module, nx.DiGraph):
                                 # we memoize preds to off-load the recursive
                                 # training complexity
 
+        self.training_state = {}    # task_id : (optimizer, trained epochs)
+                                    # only kept for resumable candidates
+
         self.tasks_metadata = []
         self.metrics = ModelMetrics()
 
@@ -50,7 +53,7 @@ class Network(nn.Module, nx.DiGraph):
 
     def __update_graph(self, adj_matrix, ops):
         """
-        Initialize or alter the Network from the given graph (adjacency matrix
+        Initialize or alter the Network from the given spec (adjacency matrix
         and operations).
 
         This method 1) adds nodes from the given `ops` list if they do not
@@ -90,6 +93,9 @@ class Network(nn.Module, nx.DiGraph):
                 # new node, add it
                 nodes_to_add.append(node)
 
+        for node in nodes_to_add:
+            self.add_module(f'op_{node.id}', node)
+
         self.add_nodes_from([(node, {'signature': node.metadata.signature}) \
                              for node in nodes_to_add])
 
@@ -118,7 +124,13 @@ class Network(nn.Module, nx.DiGraph):
         # ----------------------------------------------------------------------
         # Check for isolates (0 degree nodes) resulting from edge removal,
         # remove from graph accordingly
-        self.remove_nodes_from(list(nx.isolates(self)))
+        isolated_nodes = list(nx.isolates(self))
+        self.remove_nodes_from(isolated_nodes)
+
+        for node in isolated_nodes:
+            module_name = f'op_{node.id}'
+            if module_name in self._modules:
+                delattr(self, module_name)
 
         return (adj_matrix, subgraph_nodes, preds)
 
@@ -258,33 +270,8 @@ class Network(nn.Module, nx.DiGraph):
 
 
     #---------------------------------------------------------------------------
-    # CONTINUAL LEARNING METHODS
-
-    def adapt_output(self, task_id, new_class_count):
-        """
-        Adapts the model for a new output space.
-        The `task_id` is used to identify the output layer to be modified.
-
-        Note: This method does not fine-tune or retrain the model, just merely
-        resizes the output layer for the given task's (sub-)graph *whilst*
-        masking or preserving the existing trained weights in said layer.
-
-        Args:
-            task_id (:obj:`int`): the task ID associated with the given model; \
-            used to keep track of tasks and their sub-graphs within extended
-            models
-            new_class_count (:obj:`int`): the new number of output features \
-            for the given `task_id`
-        """
-
-        out_shape_pre = self.get_output_layer(task_id).out_shape
-        self.get_output_layer(task_id).reshape(num_classes=new_class_count)
-        out_shape_post = self.get_output_layer(task_id).out_shape
-
-        Logger.critical(f'Model ID ({self.id}) adapted its output ' + \
-                    f'from {out_shape_pre} to {out_shape_post}...')
-
-    # [DEPRECATED]
+    # [Removed: Continual Learning methods will live in CNASKit]
+    #---------------------------------------------------------------------------
     # def extend_network(self, task_id, adj_matrix, operations):
     #     """
     #     Compile the model given the list of uninstantiated operations and the
@@ -382,8 +369,8 @@ class Network(nn.Module, nx.DiGraph):
             # is to get rid of paddings and up-/down-sampling to reduce
             # overhead.
             # I hate this.
-            aggregate = ShapeMatchTransform.functional(input=aggregate,
-                                                       shape=op.in_shape)
+            # aggregate = ShapeMatchTransform.functional(input=aggregate,
+            #                                            shape=op.in_shape)
             outputs[op.id] = op(aggregate)
             return outputs[op.id]
 
@@ -407,11 +394,8 @@ class Network(nn.Module, nx.DiGraph):
             3- any element in a `nn.ModuleList` (essentially same as rule 2)
 
         Since we are maintaing the modules as the nodes of :class:`nx.DiGraph`,
-        we could either maintain a parallel list of modules to match the
-        graph's nodes, or override this method to yield the parameters in the
-        network dynamically. I thought the former is too cumbersome and
-        vulnerable to mistakes, so we dynamically yield the parameters from our
-        graph's nodes instead.
+        we override this method to preserve graph-ordered traversal without
+        maintaining a parallel list of modules.
 
         Args:
             recurse (:obj:`bool`): whether we should recursively walk the \
@@ -427,39 +411,50 @@ class Network(nn.Module, nx.DiGraph):
                 for param in node.parameters(recurse=recurse):
                     yield param
 
-    def cuda(self):
+    def cuda(self, device=None):
         """
         Override :func:`nn.Module.cuda()` function.
 
-        Similar to the :func:`nn.Module.parameters()` function, the lack of
-        module registration (into a class member :class:`nn.Sequential` or
-        :class:`nn.ModuleList`) raises an issue when setting `cuda` or `cpu`
-        settings.
-
-        We simply traverse our DAG and apply the setting manually.
+        We traverse our DAG and apply the setting manually to preserve the
+        graph as the canonical operation store.
 
         """
 
         for node in self.nodes():
             if isinstance(node, nn.Module):
-                node.cuda()
+                node.cuda(device=device)
+
+        return self
+
+    def to(self, *args, **kwargs):
+        """
+        Override :func:`nn.Module.to()` function.
+
+        We traverse our DAG and apply the setting manually to preserve the
+        graph as the canonical operation store.
+
+        """
+
+        for node in self.nodes():
+            if isinstance(node, nn.Module):
+                node.to(*args, **kwargs)
+
+        return self
 
     def cpu(self):
         """
         Override :func:`nn.Module.cpu()` function.
 
-        Similar to the :func:`nn.Module.parameters()` function, the lack of
-        module registration (into a class member :class:`nn.Sequential` or
-        :class:`nn.ModuleList`) raises an issue when setting `cuda` or `cpu`
-        settings.
-
-        We simply traverse our DAG and apply the setting manually.
+        We traverse our DAG and apply the setting manually to preserve the
+        graph as the canonical operation store.
 
         """
 
         for node in self.nodes():
             if isinstance(node, nn.Module):
                 node.cpu()
+
+        return self
 
     #---------------------------------------------------------------------------
     # PROPERTIES
@@ -572,35 +567,6 @@ class Network(nn.Module, nx.DiGraph):
 
     #---------------------------------------------------------------------------
     # SERIALIZATION METHODS
-
-    @staticmethod
-    def deserialize(graph_str):
-        """
-        """
-
-        graph_dict = json.loads(graph_str)
-
-        adj_matrix = np.array(graph_dict['adj_matrix'])
-        ops = []
-        for operation in graph_dict['ops']:
-            op = json.loads(operation)
-
-            # although the use of globals() is generally evil,
-            # there are no caveats in this particular use-case
-            # (especially since reproducibility is unlikely to be used in
-            # autonomous/deployed scenarios)
-
-            # nevertheless, TODO: explore other solutions for raw serialization
-            # without globals()
-            op_cls = globals()[op['op']]
-            if op_cls == Network:
-                # recursive deserialization to support hierarchical structures
-                ops.append(Network.deserialize(operation))
-            else:
-                # primitive op
-                ops.append(PartialWrapper(op_cls, **op['args']))
-
-        return PartialWrapper(Network, adj_matrix, ops)
 
     def serialize(self):
         """
@@ -824,5 +790,3 @@ class Network(nn.Module, nx.DiGraph):
             return False
 
         return self.metadata == other.metadata
-
-

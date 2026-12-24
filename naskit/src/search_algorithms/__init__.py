@@ -1,4 +1,4 @@
 """Package initialization."""
 
-from .cl_optimizer_protocol import *  # noqa
+from .candidate import *  # noqa
 from .optimizers import *  # noqa

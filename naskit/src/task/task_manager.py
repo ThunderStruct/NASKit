@@ -1,8 +1,8 @@
 from .base_task import BaseTask
 class TaskManager:
 
-    def __init__(self, task_list=[]):
-        self.tasks = task_list
+    def __init__(self, task_list=None):
+        self.tasks = [] if task_list is None else list(task_list)
 
 
     def add_task(self, task):
@@ -23,4 +23,3 @@ class TaskManager:
     def fixed_scheduler(self):
         for task in self.tasks:
             yield task
-

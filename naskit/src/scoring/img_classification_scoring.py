@@ -1,4 +1,5 @@
 from ..utilities.logger import Logger
+
 def default_img_classification_scoring(models, task):
     """
     Default candidate scoring function for image classification tasks.
@@ -37,6 +38,12 @@ def default_img_classification_scoring(models, task):
                                        on_task_version=task.version,
                                        epoch=-1)\
                for model in models]
+
+    for k in normalized_weights:
+        # do not let a criterion be silently ignored
+        if any(metrics) and not any(k in metric for metric in metrics):
+            Logger.warning(f'Objective "{k}" is ignored as the evaluator does '
+                           'not record it')
 
     for i, metric in enumerate(metrics):
         # filter metrics based on weights' key-set intersection

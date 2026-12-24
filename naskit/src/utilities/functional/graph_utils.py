@@ -134,6 +134,10 @@ def dag_is_rooted_tree(adj_matrix):
         bool: whether or not the DAG is a Rooted Tree
     """
 
+    if len(adj_matrix) == 0:
+        # had no edges, i.e. all of its nodes were isolates
+        return False
+
     pred, succ = predecessor_successor_lists(adj_matrix)
 
     if not path_exists(adj_matrix, 0, len(pred) - 1):
