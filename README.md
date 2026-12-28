@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="https://pypi.org/project/naskit-torch/"><img src="https://img.shields.io/pypi/v/naskit-torch?color=10263B" alt="PyPI version"></a>
   <img src="https://img.shields.io/badge/python-3.8%2B-12A594" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/framework-PyTorch-F5A524" alt="PyTorch">
   <img src="https://img.shields.io/badge/status-alpha-10263B" alt="Status: alpha">
