@@ -6,3 +6,6 @@ matplotlib
 networkx
 pandas
 psutil
+
+# NASBench-101 queries
+nasbenchapi

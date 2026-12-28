@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/framework-PyTorch-F5A524" alt="PyTorch">
   <img src="https://img.shields.io/badge/status-alpha-10263B" alt="Status: alpha">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-12A594" alt="MIT License"></a>
+  <a href="https://colab.research.google.com/drive/1gcrMYri0OqZilQu1Ndh4Y71Qn2Rkmm4R"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
 </p>
 
 <p align="center">
@@ -64,19 +65,6 @@ chain-shaped networks can be built and complete a forward and a backward pass
 Shape-blind sampling picks from the same operations without looking at the input
 shape. The gap is specific to deep, narrow graphs: in densely connected ones,
 skip connections preserve resolution and both approaches almost always succeed.
-
-<details>
-<summary>Reproduce these numbers</summary>
-
-```bash
-for seed in 0 1 2; do
-  python experiments/studies/distribution.py --samples 100 --seed $seed \
-    --vertices 6 10 16 24 --sizes 32 --densities 0 --include-chain \
-    --runtime-audits 100 --out experiments/results/readme-seed$seed
-done
-```
-
-</details>
 
 ## How it works
 
@@ -323,7 +311,7 @@ If NASKit helps your research, please cite it:
   author  = {Shahawy, Mohamed},
   title   = {{NASKit}: A Modular Research Toolkit for Shape-Aware Macro
              Neural Architecture Search},
-  year    = {2026},
+  year    = {2023},
   version = {0.1.0},
   license = {MIT},
   url     = {https://github.com/ThunderStruct/NASKit}

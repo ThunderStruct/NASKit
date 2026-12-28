@@ -5,7 +5,7 @@ authors:
   - family-names: Shahawy
     given-names: Mohamed
 version: 0.1.0
-date-released: 2026-05-14
+date-released: 2026-12-28
 license: MIT
 repository-code: "https://github.com/ThunderStruct/NASKit"
 keywords:
@@ -14,3 +14,13 @@ keywords:
   - macro search space
   - NASBench
   - PyTorch
+preferred-citation:
+  type: software
+  title: "NASKit: A Modular Research Toolkit for Shape-Aware Macro Neural Architecture Search"
+  authors:
+    - family-names: Shahawy
+      given-names: Mohamed
+  year: 2023
+  version: 0.1.0
+  license: MIT
+  url: "https://github.com/ThunderStruct/NASKit"

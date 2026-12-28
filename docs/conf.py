@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.abspath('../'))
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
 project = 'NASKit'
-copyright = '2024, NASKit Research Team'
+copyright = '2023, NASKit Research Team'
 author = 'NASKit Research Team'
 release = '0.1.0'
 

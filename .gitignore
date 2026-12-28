@@ -188,8 +188,8 @@ naskit/results/
 # queryable benchmarks (NASBench, etc.)
 naskit/src/queryable_benchmarks/**/*.tfrecord
 
-# NASKit meta evaluations
-experiments/naskit_meta_evaluations
+# internal experiments and the paper
+experiments/
 
 # Temporarily ignore documentation
 ./DOCUMENTATION.md
@@ -201,16 +201,6 @@ local_staging/
 
 # local copy of NASLib, used only for comparisons
 /NASLib/
-
-# LaTeX build outputs
-experiments/paper/*.aux
-experiments/paper/*.bbl
-experiments/paper/*.blg
-experiments/paper/*.fdb_latexmk
-experiments/paper/*.fls
-experiments/paper/*.log
-experiments/paper/*.out
-experiments/paper/*.pdf
 
 # Unit tests
 tests/
