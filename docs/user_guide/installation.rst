@@ -3,14 +3,15 @@ Installation
 
 NASKit requires Python 3.8 or higher and PyTorch.
 
-From source
------------
+From PyPI
+---------
 
 .. code-block:: bash
 
-   git clone https://github.com/ThunderStruct/NASKit.git
-   cd NASKit
-   pip install -e .
+   pip install naskit-torch
+
+The package is imported as ``naskit``. The ``naskit`` package on PyPI is an
+unrelated library.
 
 This installs the required dependencies: ``torch``, ``torchvision``,
 ``numpy``, ``matplotlib``, ``networkx``, ``pandas``, ``Pillow`` and ``psutil``.
@@ -24,9 +25,18 @@ Optional extras
 .. code-block:: bash
 
    # NASBench-101 querying
-   pip install -e ".[nasbench]"
+   pip install "naskit-torch[nasbench]"
 
-   # tests, linting and documentation
+From source
+-----------
+
+To modify NASKit itself, install it in editable mode, along with the tools for
+testing, linting and documentation:
+
+.. code-block:: bash
+
+   git clone https://github.com/ThunderStruct/NASKit.git
+   cd NASKit
    pip install -e ".[dev]"
 
 Check the installation

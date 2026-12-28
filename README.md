@@ -127,15 +127,23 @@ are known.
 ## Installation
 
 ```bash
-git clone https://github.com/ThunderStruct/NASKit.git
-cd NASKit
-pip install -e .
+pip install naskit-torch
 ```
+
+The package is imported as `naskit`. (`naskit` on PyPI is an unrelated library.)
 
 To query NASBench-101 instead of training, add the optional extra:
 
 ```bash
-pip install -e ".[nasbench]"
+pip install "naskit-torch[nasbench]"
+```
+
+To modify NASKit itself, install it from source:
+
+```bash
+git clone https://github.com/ThunderStruct/NASKit.git
+cd NASKit
+pip install -e .
 ```
 
 ## Quick start

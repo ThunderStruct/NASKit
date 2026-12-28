@@ -118,7 +118,7 @@ def __getattr__(name):
         if name in _OPTIONAL_EXPORTS:
             raise ImportError(
                 f'{name} requires optional NASBench dependencies. '
-                'Install with `pip install -e .[nasbench]`.'
+                'Install with `pip install "naskit-torch[nasbench]"`.'
             ) from exc
         raise
 

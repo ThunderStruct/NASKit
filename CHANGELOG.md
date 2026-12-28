@@ -2,7 +2,7 @@
 
 ## 0.1.0 - 2026-12-28
 
-- Use NASKit as the public package/distribution target.
+- Publish on PyPI as `naskit-torch`, imported as `naskit`.
 - Add macro DAG search, random-search optimization, vision evaluation, and
   optional NASBench-101 query support as the release scope.
 - Add Sphinx documentation, tutorial scripts and cleaned notebooks.

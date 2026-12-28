@@ -1,17 +1,32 @@
+import re
 from setuptools import setup, find_packages
+
+REPO = "https://github.com/ThunderStruct/NASKit"
+RAW = "https://raw.githubusercontent.com/ThunderStruct/NASKit/main"
 
 with open("README.md", "r", encoding="utf-8") as fh:
     long_description = fh.read()
 
+# PyPI does not resolve relative links, so point them to the repository
+# (nor does it support links to a section of the page)
+long_description = re.sub(r'(src|srcset)="(?!https?:)',
+                          rf'\1="{RAW}/', long_description)
+long_description = re.sub(r'href="(?=#)', f'href="{REPO}', long_description)
+long_description = re.sub(r'href="(?!https?:)',
+                          f'href="{REPO}/blob/main/', long_description)
+long_description = re.sub(r"\]\((?=#)", f"]({REPO}", long_description)
+long_description = re.sub(r"\]\((?!https?:)",
+                          f"]({REPO}/blob/main/", long_description)
+
 setup(
-    name="NASKit",
+    name="naskit-torch",
     version="0.1.0",
     author="Mohamed Shahawy",
     author_email="envious-citizen.0s@icloud.com",
     description="A modular research toolkit for Neural Architecture Search",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/ThunderStruct/NASKit",
+    url=REPO,
     packages=find_packages(include=["naskit", "naskit.*"]),
     license="MIT",
     classifiers=[
