@@ -1,12 +1,11 @@
 # Changelog
 
-## 0.1.0 - Unreleased
+## 0.1.0 - 2026-12-28
 
 - Use NASKit as the public package/distribution target.
 - Add macro DAG search, random-search optimization, vision evaluation, and
   optional NASBench-101 query support as the release scope.
-- Add Sphinx documentation, tutorial scripts, cleaned notebooks, and paper
-  experiment scaffolding.
+- Add Sphinx documentation, tutorial scripts and cleaned notebooks.
 - Make seeded sampling identical across processes. Operations are now kept in
   the order they are given, and `set_reproducible` also seeds Python's
   `random`. Samples for a given seed differ from earlier development versions.
@@ -34,6 +33,11 @@
   which made some sampled networks fail: `ResidualBlock` with more input
   channels than filters, and `ActivatedConv` with a stride above 1.
   `ActivatedConv` also ignored its stride when separable.
+- Fix convolutions being rejected when their kernel is larger than the input,
+  although their padding makes them valid. For the same reason, `DilatedConv2d`
+  was only offered with a kernel size of 1, and so was never dilated. Dilated
+  convolutions now also use enough padding to keep their resolution. Samples for
+  a given seed differ if the search space has any of these operations.
 - Fix the FLOPs of `ConvBnReLUBlock`, `ResidualBlock` and `InceptionBlock`,
   which used the input's channel count for layers that operate on the output's.
 - Stop offering `ReduceResolution` and `InstanceNormalization` for feature maps
@@ -58,4 +62,6 @@
 - Fix networks with `GlobalAvgPool2d` failing to compile, and macro search spaces
   failing when no edges were sampled or when a graph without operations was
   mutated.
+- Fix training appearing to freeze on macOS after each pass through the data,
+  where the loader waited for 5 seconds per worker.
 - Declare `networkx` and `psutil` as dependencies and drop `scikit-learn`.

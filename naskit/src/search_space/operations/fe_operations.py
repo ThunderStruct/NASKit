@@ -214,8 +214,9 @@ class DilatedConv2d(AbstractOperation):
 
         self.kernel_size = kernel_size
         self.filter_count = filter_count
-        self.padding = (kernel_size - 1) // 2  # zero-padded to maintain input
-                                               # resolution
+        # zero-padded to maintain input resolution (dilated kernels are larger,
+        # hence need more padding)
+        self.padding = dilation * (kernel_size - 1) // 2
         self.dilation = dilation
         self.conv = nn.Conv2d(in_shape[1],
                               filter_count,

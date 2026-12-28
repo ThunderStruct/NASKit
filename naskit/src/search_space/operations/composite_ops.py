@@ -37,7 +37,7 @@ class ActivatedConv(AbstractOperation):
 
         self.kernel_size = kernel_size
         self.filter_count = filter_count
-        self.padding = (kernel_size - 1) // 2
+        self.padding = dilation * (kernel_size - 1) // 2
         self.separable = separable
         self.stride = stride
         self.dilation = dilation

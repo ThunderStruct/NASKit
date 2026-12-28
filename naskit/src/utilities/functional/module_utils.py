@@ -80,12 +80,14 @@ def kernel_based_validation(in_shape, out_shape, kernel_size,
     k, s, d, p = __init_kernel_based_op_params(kernel_size, stride,
                                                padding, dilation)
 
-    # kernel size smaller than input shape
-    if k[0] > in_shape[2] or k[1] > in_shape[3]:
+    # explicit padding is at most half the kernel size ('same' padding is
+    # derived from the kernel, so there is nothing to check)
+    if padding != 'same' and (p[0] > k[0] // 2 or p[1] > k[1] // 2):
         return False
 
-    # padding is at most half the kernel size
-    if p[0] > k[0] // 2 or p[1] > k[1] // 2:
+    # the (dilated) kernel fits within the padded input
+    if d[0] * (k[0] - 1) + 1 > in_shape[2] + 2 * p[0] \
+    or d[1] * (k[1] - 1) + 1 > in_shape[3] + 2 * p[1]:
         return False
 
     # stride and filter count > 0

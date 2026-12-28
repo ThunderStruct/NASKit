@@ -1,4 +1,5 @@
 from ..objective.image_classification_objective import ICObjective
+from ..utilities.functional.torch_utils import init_loader_worker
 from ..utilities.metadata.task_metadata import VisionTaskMetadata
 from torch.utils.data import DataLoader
 from .base_task import BaseTask
@@ -125,11 +126,13 @@ class VisionTask(BaseTask):
         train_loader = DataLoader(self.datasource.train_data,
                                   batch_size=self.train_batch_size,
                                   shuffle=True,
-                                  num_workers=self.datasource.num_workers)
+                                  num_workers=self.datasource.num_workers,
+                                  worker_init_fn=init_loader_worker)
         val_loader = DataLoader(self.datasource.val_data,
                                 batch_size=self.val_batch_size,
                                 shuffle=False,
-                                num_workers=self.datasource.num_workers)
+                                num_workers=self.datasource.num_workers,
+                                worker_init_fn=init_loader_worker)
 
         return train_loader, val_loader
 

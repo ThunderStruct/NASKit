@@ -8,6 +8,7 @@ from ..utilities.functional.file_utils import should_overwrite_path
 import torchvision
 from enum import Enum
 from ..utilities.functional.file_utils import recursive_dir_delete
+from ..utilities.functional.torch_utils import init_loader_worker
 import torchvision.transforms as transforms
 from ..utilities.logger import Logger
 import PIL
@@ -317,7 +318,8 @@ class VisionDataSource:
         loader = DataLoader(dataset,
                             batch_size=batch_size,
                             shuffle=False,
-                            num_workers=2)
+                            num_workers=2,
+                            worker_init_fn=init_loader_worker)
 
         # var[X] = E[X**2] - E[X]**2
         channels_sum, channels_sqrd_sum, num_batches = 0, 0, 0
