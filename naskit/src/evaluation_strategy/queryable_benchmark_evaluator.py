@@ -37,6 +37,15 @@ class QueryableBenchmarkEvaluator(BaseEvaluator):
         adj_np = np.array(adj_matrix)
         return adapter.tuple_to_model_spec(adj_np, tokens)
 
+    def _raise_missing(self, model):
+        # a missing architecture is not a bad one; recording it with an
+        # accuracy of 0 would mislead the optimizer
+        raise LookupError(
+            f'Architecture "{model.wl_hash}" was not found in the benchmark. '
+            'NASBench-101 queries require `nasbenchapi>=1.0.6`, as earlier '
+            'versions miss equivalent architectures.'
+        )
+
     def optimize(self, model, task, dir='./model_metrics/'):
         if not adapter.is_compatible_search_space(task.search_space):
             raise ValueError('Task search space is not NASBench-101 compatible')
@@ -87,10 +96,7 @@ class QueryableBenchmarkEvaluator(BaseEvaluator):
                     )
                 )
             else:
-                Logger.warning(
-                    'NASBench query returned empty metrics; architecture '
-                    'may be out of domain.'
-                )
+                self._raise_missing(model)
             if info:
                 total_params = info.get('trainable_parameters', 0)
         except TypeError:
@@ -98,14 +104,15 @@ class QueryableBenchmarkEvaluator(BaseEvaluator):
             summary = task.datasource.query(
                 model_spec, split='val', summary=True
             )
+            if not summary:
+                self._raise_missing(model)
+
             val_acc = summary.get(
                 'metric', summary.get('validation_accuracy', 0.0)
-            ) \
-                if summary else 0.0
+            )
             training_time = summary.get(
                 'cost', summary.get('training_time', 0.0)
-            ) \
-                if summary else 0.0
+            )
             # test split
             try:
                 test_summary = task.datasource.query(
@@ -116,8 +123,6 @@ class QueryableBenchmarkEvaluator(BaseEvaluator):
                     if test_summary else 0.0
             except Exception:
                 test_acc = 0.0
-        except Exception as e:
-            Logger.warning(f'Benchmark query failed: {e}')
 
         metrics = {
             'train_avg_acc': train_acc,

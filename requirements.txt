@@ -8,4 +8,4 @@ pandas
 psutil
 
 # NASBench-101 queries
-nasbenchapi
+nasbenchapi>=1.0.6

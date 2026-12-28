@@ -64,4 +64,7 @@
   mutated.
 - Fix training appearing to freeze on macOS after each pass through the data,
   where the loader waited for 5 seconds per worker.
+- Fix NASBench-101 queries missing most sampled architectures, which were then
+  recorded with an accuracy of 0. This requires `nasbenchapi` 1.0.6 or later. An
+  architecture that is not in the benchmark now raises an error.
 - Declare `networkx` and `psutil` as dependencies and drop `scikit-learn`.

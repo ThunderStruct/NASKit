@@ -46,7 +46,7 @@ setup(
             "sphinx-rtd-theme>=1.0.0",
         ],
         "nasbench": [
-            "nasbenchapi",
+            "nasbenchapi>=1.0.6",
         ],
     }
 )
