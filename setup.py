@@ -20,7 +20,7 @@ long_description = re.sub(r"\]\((?!https?:)",
 
 setup(
     name="naskit-torch",
-    version="0.1.0",
+    version="0.1.1",
     author="Mohamed Shahawy",
     author_email="envious-citizen.0s@icloud.com",
     description="A modular research toolkit for Neural Architecture Search",
@@ -47,6 +47,7 @@ setup(
         "numpy>=1.19.0",
         "matplotlib>=3.3.0",
         "networkx>=2.5",
+        "scipy>=1.8.0",
         "pandas>=1.2.0",
         "Pillow>=8.0.0",
         "psutil>=5.8.0",

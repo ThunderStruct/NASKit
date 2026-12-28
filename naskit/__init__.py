@@ -7,7 +7,7 @@ for development, but should be treated as lower-level implementation modules.
 
 from importlib import import_module
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 _CLASS_EXPORTS = {
     # First-class release surface.

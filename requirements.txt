@@ -4,6 +4,7 @@ numpy
 Pillow
 matplotlib
 networkx
+scipy
 pandas
 psutil
 

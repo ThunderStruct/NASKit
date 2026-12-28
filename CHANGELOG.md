@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-12-28
+
+- Add the missing `scipy` requirement. Without it, compiling a network failed on
+  a clean install.
+
 ## 0.1.0 - 2026-12-28
 
 - Publish on PyPI as `naskit-torch`, imported as `naskit`.

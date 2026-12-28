@@ -320,7 +320,7 @@ If NASKit helps your research, please cite it:
   title   = {{NASKit}: A Modular Research Toolkit for Shape-Aware Macro
              Neural Architecture Search},
   year    = {2023},
-  version = {0.1.0},
+  version = {0.1.1},
   license = {MIT},
   url     = {https://github.com/ThunderStruct/NASKit}
 }
