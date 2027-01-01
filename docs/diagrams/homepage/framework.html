@@ -1,0 +1,64 @@
+<div class="nk-diagram">
+<svg class="nk-svg" viewBox="0 0 780 416" role="img" aria-labelledby="nkf-t nkf-d" xmlns="http://www.w3.org/2000/svg">
+<title id="nkf-t">The NASKit pipeline</title>
+<desc id="nkf-d">A task supplies the data, the objective and the budget. NASController runs a loop over four parts: the optimizer proposes, the search space samples, the network is compiled, and the evaluator scores it. The scores shape the next proposal. Each part can be swapped for your own, and hooks can be attached at every step.</desc>
+<defs>
+<marker id="nkf-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="nk-arrowhead" d="M2 1L8 5L2 9"/></marker>
+<marker id="nkf-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="nk-arrowhead nk-added" d="M2 1L8 5L2 9"/></marker>
+</defs>
+<rect class="nk-box" x="20" y="8" width="740" height="54" rx="10"/>
+<text class="nk-title" x="390" y="31" text-anchor="middle">Task</text>
+<text class="nk-sub" x="390" y="50" text-anchor="middle">the data, the objective and the budget</text>
+<path class="nk-line" d="M390 62V86" marker-end="url(#nkf-a)"/>
+<rect class="nk-frame" x="20" y="90" width="740" height="292" rx="14"/>
+<text class="nk-mono" x="38" y="114" text-anchor="start">NASController</text>
+<text class="nk-sub" x="742" y="114" text-anchor="end">runs the loop</text>
+<rect class="nk-card" x="37" y="130" width="154" height="176" rx="10"/>
+<path class="nk-top nk-t" d="M47 130H181"/>
+<text class="nk-title" x="114.0" y="157" text-anchor="middle">Optimizer</text>
+<text class="nk-sub" x="114.0" y="175" text-anchor="middle">proposes</text>
+<path class="nk-rule" d="M53 188H175"/>
+<text class="nk-item" x="114.0" y="209" text-anchor="middle">random search</text>
+<text class="nk-item" x="114.0" y="229" text-anchor="middle">genetic algorithm</text>
+<text class="nk-item" x="114.0" y="249" text-anchor="middle">REINFORCE</text>
+<text class="nk-own" x="114.0" y="279" text-anchor="middle">+ your own</text>
+<path class="nk-line" d="M191 218H219" marker-end="url(#nkf-a)"/>
+<circle class="nk-hook" cx="204.0" cy="218" r="4.5"/>
+<rect class="nk-card" x="221" y="130" width="154" height="176" rx="10"/>
+<path class="nk-top nk-a" d="M231 130H365"/>
+<text class="nk-title" x="298.0" y="157" text-anchor="middle">Search space</text>
+<text class="nk-sub" x="298.0" y="175" text-anchor="middle">samples</text>
+<path class="nk-rule" d="M237 188H359"/>
+<text class="nk-item" x="298.0" y="209" text-anchor="middle">whole networks</text>
+<text class="nk-item" x="298.0" y="229" text-anchor="middle">repeated cells</text>
+<text class="nk-item" x="298.0" y="249" text-anchor="middle">NASBench-101</text>
+<text class="nk-own" x="298.0" y="279" text-anchor="middle">+ your own</text>
+<path class="nk-line" d="M375 218H403" marker-end="url(#nkf-a)"/>
+<circle class="nk-hook" cx="388.0" cy="218" r="4.5"/>
+<rect class="nk-card" x="405" y="130" width="154" height="176" rx="10"/>
+<path class="nk-top nk-t" d="M415 130H549"/>
+<text class="nk-title" x="482.0" y="157" text-anchor="middle">Network</text>
+<text class="nk-sub" x="482.0" y="175" text-anchor="middle">compiles</text>
+<path class="nk-rule" d="M421 188H543"/>
+<text class="nk-item" x="482.0" y="209" text-anchor="middle">24 operation families</text>
+<text class="nk-item" x="482.0" y="229" text-anchor="middle">PyTorch module</text>
+<text class="nk-item" x="482.0" y="249" text-anchor="middle">NetworkX graph</text>
+<text class="nk-own" x="482.0" y="279" text-anchor="middle">+ your own operations</text>
+<path class="nk-line" d="M559 218H587" marker-end="url(#nkf-a)"/>
+<circle class="nk-hook" cx="572.0" cy="218" r="4.5"/>
+<rect class="nk-card" x="589" y="130" width="154" height="176" rx="10"/>
+<path class="nk-top nk-a" d="M599 130H733"/>
+<text class="nk-title" x="666.0" y="157" text-anchor="middle">Evaluator</text>
+<text class="nk-sub" x="666.0" y="175" text-anchor="middle">scores</text>
+<path class="nk-rule" d="M605 188H727"/>
+<text class="nk-item" x="666.0" y="209" text-anchor="middle">training</text>
+<text class="nk-item" x="666.0" y="229" text-anchor="middle">NASBench-101 lookup</text>
+<text class="nk-item" x="666.0" y="249" text-anchor="middle">zero-cost proxies</text>
+<text class="nk-own" x="666.0" y="279" text-anchor="middle">+ your own</text>
+<path class="nk-line" d="M666.0 306V334Q666.0 346 654.0 346H126.0Q114.0 346 114.0 334V310" marker-end="url(#nkf-a)"/>
+<circle class="nk-hook" cx="390" cy="346" r="4.5"/>
+<text class="nk-sub" x="390" y="368" text-anchor="middle">the scores shape the next proposal</text>
+<circle class="nk-hook" cx="28" cy="402" r="4.5"/>
+<text class="nk-sub" x="40" y="406" text-anchor="start">Hooks: filter, steer, stop early or log, at every step of the loop</text>
+</svg>
+</div>

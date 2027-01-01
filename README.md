@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://pypi.org/project/naskit-torch/"><img src="https://img.shields.io/pypi/v/naskit-torch?color=10263B" alt="PyPI version"></a>
+  <a href="https://naskit.readthedocs.io"><img src="https://img.shields.io/readthedocs/naskit?label=docs" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/python-3.8%2B-12A594" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/framework-PyTorch-F5A524" alt="PyTorch">
   <img src="https://img.shields.io/badge/status-alpha-10263B" alt="Status: alpha">
@@ -22,10 +23,11 @@
 </p>
 
 <p align="center">
+  <a href="https://naskit.readthedocs.io">Documentation</a> •
   <a href="#installation">Installation</a> •
   <a href="#quick-start">Quick start</a> •
   <a href="#build-your-own">Build your own</a> •
-  <a href="docs/user_guide/concepts.rst">Concepts</a> •
+  <a href="https://naskit.readthedocs.io/en/latest/user_guide/concepts.html">Concepts</a> •
   <a href="examples/tutorials">Tutorials</a> •
   <a href="#roadmap">Roadmap</a>
 </p>
@@ -295,7 +297,8 @@ tabular benchmarks. NASKit doesn't provide these.
 | Cell search with a zero-cost proxy | [script](examples/tutorials/tutorial_03_cell_low_fidelity.py) | [notebook](examples/tutorials/03_cell_low_fidelity.ipynb) |
 | Using your own images | [script](examples/tutorials/tutorial_04_custom_dataset.py) | [notebook](examples/tutorials/04_custom_dataset.ipynb) |
 
-The full documentation is in [`docs/`](docs/index.rst).
+The full documentation is at
+[naskit.readthedocs.io](https://naskit.readthedocs.io).
 
 ## Roadmap
 

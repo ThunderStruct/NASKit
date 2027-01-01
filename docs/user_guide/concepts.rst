@@ -53,6 +53,13 @@ assigned after its inputs, so only configurations that are valid for its actual
 input shape are considered. If a vertex has no valid configuration, the attempt
 is discarded and a new topology is drawn.
 
+.. figure:: ../_static/sampling-process.svg
+   :figclass: nk-figure
+   :alt: Three panels: repairing a random topology, assigning operations by
+         depth-first search, and choosing one operation from the valid set
+
+   How one architecture is sampled.
+
 ``sample`` returns a lightweight specification. The operations are not
 instantiated until ``search_space.compile`` builds the network.
 

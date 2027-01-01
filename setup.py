@@ -59,7 +59,9 @@ setup(
             "isort>=5.7.0",
             "flake8>=3.9.0",
             "sphinx>=5.0.0",
-            "sphinx-rtd-theme>=1.0.0",
+            "furo",
+            "sphinx-copybutton",
+            "sphinx-design",
         ],
         "nasbench": [
             "nasbenchapi>=1.0.6",

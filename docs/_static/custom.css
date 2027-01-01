@@ -1,119 +1,280 @@
-/* Custom CSS for NASKit documentation */
+/* NASKit's branding, on top of the Furo theme (the colors are in `conf.py`) */
 
-/* Improve code block styling */
-.highlight {
-    border-radius: 4px;
-    margin: 1em 0;
+:root {
+    --nk-navy: #10263B;
+    --nk-teal: #12A594;
+    --nk-amber: #F5A524;
+    --nk-muted-bar: #A9B4BF;
 }
 
-/* Better spacing for API documentation */
-.py.class > dt {
-    background-color: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 4px;
-    padding: 8px 12px;
-    margin-bottom: 8px;
+/* Sidebar */
+.sidebar-logo-container {
+    margin: 0.5rem 0 0.25rem;
 }
 
-.py.method > dt, .py.function > dt {
-    background-color: #f1f3f4;
-    border-left: 3px solid #2980B9;
-    padding-left: 12px;
-    margin: 8px 0;
+.sidebar-logo {
+    max-width: 78%;
 }
 
-/* Improve table styling */
+.sidebar-tree .caption {
+    letter-spacing: 0.06em;
+}
+
+.sidebar-tree .current-page > .reference {
+    border-right: 3px solid var(--nk-teal);
+}
+
+/* Headings */
+article h1 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+article h2 {
+    font-size: 1.6em;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-top: 2.5rem;
+}
+
+article h3 {
+    font-size: 1.25em;
+    font-weight: 700;
+}
+
+/* Tables */
 table.docutils {
-    border-collapse: collapse;
-    border-spacing: 0;
-    border: 1px solid #e1e4e5;
-    margin: 1em 0;
+    border-radius: 0.4rem;
+    box-shadow: none;
+    border: 1px solid var(--color-background-border);
+}
+
+table.docutils {
+    margin-left: 0;
+    margin-right: 0;
 }
 
 table.docutils th {
-    background-color: #f8f9fa;
-    color: #333;
-    border: 1px solid #e1e4e5;
-    padding: 8px 12px;
-}
-
-table.docutils td {
-    border: 1px solid #e1e4e5;
-    padding: 8px 12px;
-}
-
-/* Better admonition styling */
-.admonition {
-    margin: 1em 0;
-    padding: 12px;
-    border-radius: 4px;
-    border-left: 4px solid;
-}
-
-.admonition.note {
-    border-left-color: #17a2b8;
-    background-color: #d1ecf1;
-}
-
-.admonition.warning {
-    border-left-color: #ffc107;
-    background-color: #fff3cd;
-}
-
-.admonition.tip {
-    border-left-color: #28a745;
-    background-color: #d4edda;
-}
-
-/* Improve inline code */
-code.literal {
-    background-color: #f8f9fa;
-    border: 1px solid #e9ecef;
-    border-radius: 3px;
-    padding: 2px 4px;
-    font-size: 85%;
-}
-
-/* Header improvements */
-h1, h2, h3 {
-    margin-top: 1.5em;
-    margin-bottom: 0.5em;
-}
-
-h1 {
-    border-bottom: 2px solid #2980B9;
-    padding-bottom: 0.3em;
-}
-
-/* Logo area */
-.wy-side-nav-search {
-    background-color: #2980B9;
-}
-
-.wy-side-nav-search input[type=text] {
-    border-radius: 4px;
-}
-
-/* Content area improvements */
-.wy-nav-content {
-    max-width: 1200px;
-}
-
-/* Code block improvements */
-.highlight pre {
-    padding: 12px;
-    font-size: 0.9em;
-    line-height: 1.4;
-}
-
-/* Parameter list improvements */
-.field-list th {
-    background-color: #f8f9fa;
     text-align: left;
-    padding: 6px 8px;
-    width: 120px;
+    background: var(--color-background-secondary);
 }
 
-.field-list td {
-    padding: 6px 8px;
+/* API reference */
+dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) > dt.sig {
+    border-left: 3px solid var(--nk-teal);
+}
+
+/* Figures with a light background */
+figure.nk-figure img {
+    background: #FFFFFF;
+    border: 1px solid var(--color-background-border);
+    border-radius: 0.6rem;
+    padding: 1rem;
+}
+
+
+/* ---------------------------------------------------------------------------
+ * Landing page
+ * ------------------------------------------------------------------------- */
+
+/* the hero has its own title; keep the original one for screen readers */
+section:has(> .nk-hero) > h1 {
+    clip-path: inset(50%);
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+}
+
+div.nk-hero {
+    align-items: center;
+    background:
+        radial-gradient(circle at 88% 12%, rgba(18, 165, 148, 0.35),
+                        transparent 45%),
+        radial-gradient(circle at 100% 100%, rgba(245, 165, 36, 0.18),
+                        transparent 40%),
+        var(--nk-navy);
+    border-radius: 1rem;
+    color: #D5DEE7;
+    box-sizing: border-box;
+    clear: both;
+    display: flex;
+    gap: 2rem;
+    margin: 0.5rem 0 2.5rem;
+    padding: 2.5rem !important;
+    width: 100%;
+}
+
+.nk-hero-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.nk-hero-title p {
+    color: #FFFFFF;
+    font-size: 2.1rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin: 0 0 1rem;
+}
+
+.nk-hero img.nk-hero-mark {
+    flex: none;
+    margin: 0;
+    width: 10.5rem;
+}
+
+.nk-hero .highlight {
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0.5rem;
+}
+
+.nk-hero .highlight pre,
+.nk-hero .highlight pre span {
+    background: transparent;
+    color: #F3F6F9;
+}
+
+.nk-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin: 1.25rem 0 0;
+}
+
+.nk-buttons p {
+    margin: 0;
+}
+
+.nk-buttons .sd-btn {
+    border-radius: 0.5rem;
+    font-weight: 600;
+    padding: 0.5rem 1.1rem;
+}
+
+.nk-buttons .sd-btn-primary,
+.nk-buttons .sd-btn-primary:hover {
+    background-color: var(--nk-amber) !important;
+    border-color: var(--nk-amber) !important;
+    color: var(--nk-navy) !important;
+}
+
+.nk-buttons .sd-btn-outline-light {
+    border-color: rgba(255, 255, 255, 0.45) !important;
+    color: #FFFFFF !important;
+}
+
+.nk-buttons .sd-btn-outline-light:hover {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Cards */
+.nk-cards {
+    padding: 0 !important;
+}
+
+.nk-cards .sd-card {
+    background: var(--color-card-background);
+    border: 1px solid var(--color-background-border);
+    border-radius: 0.7rem;
+    box-shadow: none !important;
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.nk-cards .sd-card:has(.sd-stretched-link):hover {
+    border-color: var(--nk-teal);
+    transform: translateY(-2px);
+}
+
+.nk-cards .sd-card-title {
+    color: var(--color-foreground-primary);
+    font-weight: 650;
+}
+
+.nk-cards .sd-card-text {
+    color: var(--color-foreground-secondary);
+    font-size: 0.92rem;
+}
+
+/* Diagrams */
+.nk-diagram {
+    margin: 1.5rem 0;
+    overflow-x: auto;
+}
+
+.nk-svg {
+    display: block;
+    font-family: var(--font-stack);
+    height: auto;
+    min-width: 38rem;
+    width: 100%;
+}
+
+.nk-svg text { fill: var(--color-foreground-primary); font-size: 12.5px; }
+.nk-svg .nk-title { font-size: 15px; font-weight: 650; }
+.nk-svg .nk-mono { font-family: var(--font-stack--monospace); font-size: 13px; font-weight: 600; }
+.nk-svg .nk-sub { fill: var(--color-foreground-secondary); }
+.nk-svg .nk-own { fill: var(--color-brand-content); font-weight: 600; }
+.nk-svg .nk-num { font-size: 12px; font-weight: 600; }
+.nk-svg .nk-opname { font-size: 11px; font-weight: 600; }
+.nk-svg .nk-shape { fill: var(--color-foreground-secondary); font-size: 10.5px; }
+
+.nk-sampling .nk-sub { font-size: 14px; }
+.nk-sampling .nk-title { font-size: 16px; }
+.nk-sampling .nk-opname { font-size: 11.5px; }
+.nk-sampling .nk-shape { font-size: 11px; }
+
+.nk-svg .nk-value { font-size: 12px; font-weight: 600; }
+.nk-svg .nk-axis { fill: var(--color-foreground-secondary); font-size: 12px; }
+
+.nk-svg .nk-box,
+.nk-svg .nk-stem { fill: var(--color-background-secondary); stroke: var(--color-background-border); }
+.nk-svg .nk-frame { fill: var(--color-background-secondary); stroke: var(--color-background-border); }
+.nk-svg .nk-card { fill: var(--color-background-primary); stroke: var(--color-background-border); }
+.nk-svg .nk-top { stroke-linecap: round; stroke-width: 3; }
+.nk-svg .nk-t { stroke: var(--nk-teal); }
+.nk-svg .nk-a { stroke: var(--nk-amber); }
+.nk-svg .nk-rule,
+.nk-svg .nk-grid { stroke: var(--color-background-border); }
+.nk-svg .nk-line { fill: none; stroke: var(--color-foreground-muted); stroke-width: 1.5; }
+.nk-svg .nk-arrowhead { fill: none; stroke: var(--color-foreground-muted); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.5; }
+.nk-svg .nk-added { stroke: var(--nk-amber); stroke-width: 2; }
+.nk-svg .nk-hook { fill: var(--nk-amber); stroke: var(--color-background-secondary); stroke-width: 2; }
+.nk-svg .nk-node { fill: var(--color-background-secondary); stroke: var(--color-foreground-muted); stroke-width: 1.5; }
+.nk-svg .nk-flag { stroke: var(--nk-amber); stroke-dasharray: 3 3; stroke-width: 2; }
+.nk-svg .nk-op { fill: var(--color-sidebar-item-background--hover); stroke: var(--nk-teal); }
+.nk-svg .nk-bar { fill: var(--nk-teal); }
+.nk-svg .nk-bar-muted { fill: var(--nk-muted-bar); }
+
+.nk-note p {
+    color: var(--color-foreground-secondary);
+    font-size: 0.88rem;
+}
+
+@media (max-width: 46em) {
+    .nk-hero {
+        padding: 1.6rem !important;
+    }
+
+    .nk-hero-title p {
+        font-size: 1.6rem;
+    }
+
+    .nk-hero img.nk-hero-mark {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nk-cards .sd-card {
+        transition: none;
+    }
+
+    .nk-cards .sd-card:has(.sd-stretched-link):hover {
+        transform: none;
+    }
 }
