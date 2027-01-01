@@ -30,6 +30,12 @@ extensions = [
 templates_path = ['_templates']
 exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 
+# The docstrings use single backticks for code
+default_role = 'code'
+
+# Show `NASController` rather than its full path
+add_module_names = False
+
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
@@ -42,6 +48,9 @@ except ImportError:
     using_rtd_theme = False
 html_static_path = ['_static']
 
+# Set by Read the Docs
+html_baseurl = os.environ.get('READTHEDOCS_CANONICAL_URL', '')
+
 # -- Extension configuration -------------------------------------------------
 
 # Napoleon settings
@@ -49,7 +58,7 @@ napoleon_google_docstring = True
 napoleon_numpy_docstring = True
 napoleon_include_init_with_doc = False
 napoleon_include_private_with_doc = False
-napoleon_include_special_with_doc = True
+napoleon_include_special_with_doc = False
 napoleon_use_admonition_for_examples = False
 napoleon_use_admonition_for_notes = False
 napoleon_use_admonition_for_references = False
@@ -61,6 +70,20 @@ napoleon_type_aliases = None
 napoleon_attr_annotations = True
 
 # Autodoc settings
+# The docs can be built without installing PyTorch and the other dependencies
+autodoc_mock_imports = [
+    'torch',
+    'torchvision',
+    'numpy',
+    'matplotlib',
+    'networkx',
+    'scipy',
+    'pandas',
+    'PIL',
+    'psutil',
+    'nasbenchapi',
+]
+autodoc_class_signature = 'separated'
 autodoc_default_options = {
     'members': True,
     'member-order': 'bysource',
@@ -85,7 +108,6 @@ html_theme_options = {
     'canonical_url': '',
     'analytics_id': '',
     'logo_only': False,
-    'display_version': True,
     'prev_next_buttons_location': 'bottom',
     'style_external_links': False,
     'vcs_pageview_mode': '',

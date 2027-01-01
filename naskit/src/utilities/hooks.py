@@ -8,7 +8,7 @@ class Hook(Enum):
 
     The hooks marked with a `*` are *policies*; the pipeline acts on whatever
     they return. The rest are *events*; they are only there to observe, so
-    their return values are ignored.
+    their return values are ignored::
 
         1. SAMPLE an architecture
             |-- OPERATION_WEIGHTS *     how likely is each operation?
@@ -26,20 +26,20 @@ class Hook(Enum):
 
     The hook functions take the following arguments:
 
-        OPERATION_WEIGHTS: same as the functions given to \
+        - OPERATION_WEIGHTS: same as the functions given to \
         :func:`~BaseSearchSpace.register_operation_weight_hook`
-        SELECTOR: `(choice_id, choices, weights, context)`; returns one of \
+        - SELECTOR: `(choice_id, choices, weights, context)`; returns one of \
         the given `choices`
-        CANDIDATE_FILTER: `(model, task)`; returns `False` to reject the \
+        - CANDIDATE_FILTER: `(model, task)`; returns `False` to reject the \
         candidate prior to its evaluation
-        POST_SAMPLE: `(model, task)`
-        TRAINING_BUDGET: `(model, task, epochs)`; returns the number of \
+        - POST_SAMPLE: `(model, task)`
+        - TRAINING_BUDGET: `(model, task, epochs)`; returns the number of \
         epochs to train the candidate for
-        POST_EPOCH: `(model, task, metrics, epoch)`
-        EARLY_STOP: `(model, task, metrics, epoch)`; returns `True` to stop \
+        - POST_EPOCH: `(model, task, metrics, epoch)`
+        - EARLY_STOP: `(model, task, metrics, epoch)`; returns `True` to stop \
         training the candidate
-        POST_CANDIDATE: `(model, task)`
-        POST_SEARCH: `(optimizer, task)`
+        - POST_CANDIDATE: `(model, task)`
+        - POST_SEARCH: `(optimizer, task)`
     """
 
     # Policies

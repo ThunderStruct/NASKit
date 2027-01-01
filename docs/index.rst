@@ -42,6 +42,17 @@ Contents
    tutorials/basic_nas
    tutorials/cell_based_search
 
+.. toctree::
+   :maxdepth: 1
+   :caption: API Reference
+
+   api/controller
+   api/search_spaces
+   api/operations
+   api/optimizers
+   api/evaluators
+   api/tasks
+
 Indices
 -------
 

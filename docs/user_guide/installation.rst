@@ -14,7 +14,8 @@ The package is imported as ``naskit``. The ``naskit`` package on PyPI is an
 unrelated library.
 
 This installs the required dependencies: ``torch``, ``torchvision``,
-``numpy``, ``matplotlib``, ``networkx``, ``pandas``, ``Pillow`` and ``psutil``.
+``numpy``, ``scipy``, ``matplotlib``, ``networkx``, ``pandas``, ``Pillow`` and
+``psutil``.
 
 For GPU training, first install the PyTorch build that matches your hardware by
 following the `PyTorch instructions <https://pytorch.org/get-started/locally/>`_.

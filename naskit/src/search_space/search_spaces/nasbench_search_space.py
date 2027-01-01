@@ -12,6 +12,7 @@ class NASBenchSearchSpace(MacroSearchSpace):
     Macro search space constrained to NASBench-101 validity.
 
     Ensures sampled topologies adhere to NASBench rules:
+
     - 7 vertices (including input/output)
     - Allowed ops: conv1x1, conv3x3, maxpool3x3
     - Edge count <= max_edges (default 9)

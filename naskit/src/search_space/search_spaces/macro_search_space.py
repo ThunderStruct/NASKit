@@ -323,6 +323,7 @@ class MacroSearchSpace(BaseSearchSpace):
         """
         Randomly sample an architecture (a DAG + list of uncompiled operations),
         ensuring that:
+
             1. The graph's adjacency matrix is an upper-triangular matrix (\
             directed and acyclic; i.e. represents a DAG)
             2. The sampled DAG is a rooted-tree \
@@ -526,6 +527,7 @@ class MacroSearchSpace(BaseSearchSpace):
         Every node in the child comes from one of the parents, along with its
         input connections. The combination may not be valid as is, so it goes
         through the same steps as a new sample:
+
             1. The topology constraints are enforced (e.g. a node that is no \
             longer used by any other node gets connected to the output)
             2. The feature map shapes are propagated, and the operations that \

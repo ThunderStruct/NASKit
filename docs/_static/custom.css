@@ -85,16 +85,6 @@ h1 {
     padding-bottom: 0.3em;
 }
 
-/* Navigation improvements */
-.wy-menu-vertical a {
-    color: #333;
-}
-
-.wy-menu-vertical a:hover {
-    background-color: #e3f2fd;
-    color: #2980B9;
-}
-
 /* Logo area */
 .wy-side-nav-search {
     background-color: #2980B9;

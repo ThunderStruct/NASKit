@@ -11,6 +11,7 @@ class GeneticAlgorithms(BaseOptimizer):
 
     The first generation is sampled randomly. Every generation after that goes
     through the following steps:
+
         1. Selection: parents are picked through tournaments, i.e. the fittest \
         out of a few random members of the population
         2. Crossover: 2 parents are combined into a child

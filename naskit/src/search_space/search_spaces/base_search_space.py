@@ -388,7 +388,7 @@ class BaseSearchSpace(abc.ABC):
         Args:
             in_shape (:obj:`tuple`): expected task input shape
             out_shape (:obj:`tuple`): expected task output shape
-            max_attempts (:obj:`int`, optional): maximum number of attempts
+            max_attempts (:obj:`int`, optional): maximum number of attempts \
             to sample a valid architecture
             initial_op_id (:obj:`int`, optional): the starting operation ID \
             assigned by search spaces that identify individual operations

@@ -20,11 +20,31 @@ class VisionTask(BaseTask):
                  importance_weight=1.0, objective=None):
         """
         Args:
-            dataset (:class:`~VisionDataSource`): the dataset used to evaluate \
-            the candidates
-            root_path (:obj:`str`): the source path of data. \
-            If this argument is not provided for other data sources, they are \
-            downloaded through :class:`torchvision`
+            id (:obj:`int`): the task's ID
+            version (:obj:`int`): the task's version
+            name (:obj:`str`): the task's name
+            datasource (:class:`~VisionDataSource`): the dataset used to \
+            evaluate the candidates. It has to be loaded beforehand
+            search_space (:class:`~BaseSearchSpace`): the search space to \
+            sample the candidates from
+            train_batch_size (:obj:`int`): the training batch size
+            val_batch_size (:obj:`int`): the validation batch size
+            nas_epochs (:obj:`int`): the number of search iterations
+            candidate_epochs (:obj:`int`): the number of epochs to train each \
+            candidate for, unless the optimizer or a hook decides otherwise
+            callbacks (:obj:`list`, optional): called after every epoch with \
+            `(metrics, num_classes, model)`. Training is stopped once a \
+            callback's `early_stop` attribute is `True`
+            learning_rate (:obj:`float`): the candidates' learning rate
+            finetune_lr (:obj:`float`): the fine-tuning learning rate. Not \
+            used by the built-in evaluators
+            scoring_func (:obj:`callable`, optional): takes `(models, task)` \
+            and returns a scalar score for each model. Defaults to the \
+            weighted sum of the objective's normalized metrics
+            importance_weight (:obj:`float`): the task's weight relative to \
+            other tasks. Not used by the built-in optimizers
+            objective (:class:`~BaseObjective`, optional): the metrics to \
+            optimize for. Defaults to the validation accuracy
         """
 
         assert isinstance(datasource, VisionDataSource), (
@@ -201,8 +221,7 @@ class VisionTask(BaseTask):
         the output shape (`tuple(batch_size, num_classes)`)
 
         Returns:
-            tuple: ( `(int:batch_size, int:channels, int:height, int:width),
-                      (int:batch_size, int:num_classes)` )
+            :obj:`tuple`: the input shape followed by the output shape
         """
 
         return (
