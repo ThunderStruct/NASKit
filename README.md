@@ -14,12 +14,12 @@
 
 <p align="center">
   <a href="https://pypi.org/project/naskit-torch/"><img src="https://img.shields.io/pypi/v/naskit-torch?color=10263B" alt="PyPI version"></a>
-  <a href="https://naskit.readthedocs.io"><img src="https://img.shields.io/readthedocs/naskit?label=docs" alt="Documentation"></a>
   <img src="https://img.shields.io/badge/python-3.8%2B-12A594" alt="Python 3.8+">
   <img src="https://img.shields.io/badge/framework-PyTorch-F5A524" alt="PyTorch">
   <img src="https://img.shields.io/badge/status-alpha-10263B" alt="Status: alpha">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-12A594" alt="MIT License"></a>
   <a href="https://colab.research.google.com/drive/1gcrMYri0OqZilQu1Ndh4Y71Qn2Rkmm4R"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://naskit.readthedocs.io/en/latest/"><img src="https://readthedocs.org/projects/naskit/badge/?version=latest" alt="Read the Docs"></a>
 </p>
 
 <p align="center">
